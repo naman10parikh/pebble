@@ -130,7 +130,7 @@ function refreshBrain(toolMatrix, evalResult) {
 ## Step 1 — re-verify-tool-matrix (Rule 0)
 ${driftLines || "- (no notes)"}
 
-**Verdict:** ${drifted ? "DRIFT DETECTED — re-read the changelog(s) above and update brain/TOOL-MATRIX.md §1 + EXPERTISE-MAP/KNOWN-PITFALLS, then re-pin `pebble init`." : "no drift — brain matches npm."}
+**Verdict:** ${drifted ? "DRIFT DETECTED — re-read the changelog(s) above and update brain/TOOL-MATRIX.md §1 + EXPERTISE-MAP/KNOWN-PITFALLS, then re-pin `pebble init`." : toolMatrix.ran ? "no drift — brain matches npm." : "NOT CHECKED: npm was not read this run, so drift is unknown."}
 
 ## Step 2 — run-eval-pyramid (no-regression gate)
 ${evalLines || "- (no notes)"}
@@ -138,7 +138,7 @@ ${evalLines || "- (no notes)"}
 ## Step 3 — refresh-brain (propose)
 ${drifted
   ? "A version major moved. Propose: (1) re-grade the affected raw sources, (2) update the dated baseline in TOOL-MATRIX §1 + version-check.ts/rsi.workflow.js BASELINE, (3) move any now-resolved GAPS-AND-DISPUTES item → KNOWN-PITFALLS/OPINIONS with today's date."
-  : "No version drift this run. The to-shrink surface is `brain/GAPS-AND-DISPUTES.md` — the single highest-value experiment (PLAN §11) remains: does the #45772 OTA-activation crash reproduce on pebble's pinned SDK on the Energy stack? Resolving it flips OPINIONS S8."}
+  : (toolMatrix.ran ? "No version drift this run." : "Version drift was not checked this run.") + " The to-shrink surface is `brain/GAPS-AND-DISPUTES.md` — the single highest-value experiment (PLAN §11) remains: does the #45772 OTA-activation crash reproduce on pebble's pinned SDK on the Energy stack? Resolving it flips OPINIONS S8."}
 
 ## Claude half (token-gated, D8)
 ${process.env.CLAUDE_CODE_OAUTH_TOKEN

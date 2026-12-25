@@ -54,7 +54,7 @@ esac
 # --- RULE 1 (checked first — most specific): `eas update` must carry --environment (SDK 55+) ---
 # Ordered before the --non-interactive rule so an `eas update` missing both reports the environment
 # violation (the SDK-55 CI break is the sharper, update-specific failure mode).
-if printf '%s' "$COMMAND" | grep -Eq '(^|[^a-zA-Z0-9_-])eas(-cli)?[[:space:]]+update([^a-zA-Z0-9_-]|$)'; then
+if printf '%s' "$COMMAND" | grep -Eq '(^|[^a-zA-Z0-9_-])eas(-cli)?(@[^[:space:]]+)?[[:space:]]+update([^a-zA-Z0-9_-]|$)'; then
   if ! printf '%s' "$COMMAND" | grep -q -- '--environment'; then
     echo "pebble PreToolUse BLOCK: \`eas update\` is missing --environment." >&2
     echo "  eas update FAILS on SDK 55+ without it — omitting it is the #1 CI break (SCENARIO 5)." >&2

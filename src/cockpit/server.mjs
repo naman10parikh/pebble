@@ -203,7 +203,7 @@ async function handleApi(url, res) {
   if (path === "/api/brain/note") return sendJson(res, 200, brainNote(q.get("name") || ""));
   if (path === "/api/brain/search") {
     const query = safeQuery(q.get("q"));
-    const r = shellCli(["brain", query]);
+    const r = shellCli(["brain", "--", query]); // `--`: a query like "--environment" is text, not an option
     return sendJson(res, 200, { query, output: r.stdout, ok: r.ok });
   }
 
@@ -236,11 +236,11 @@ async function handleApi(url, res) {
     const query = safeQuery(q.get("q"));
     const mode = q.get("mode") === "decide" ? "decide" : "brain";
     if (mode === "decide") {
-      const r = shellCli(["decide", query]);
+      const r = shellCli(["decide", "--", query]);
       return sendJson(res, 200, { query, mode, answer: r.stdout, ok: r.ok, citations: extractCitations(r.stdout) });
     }
     // Default: BM25 over the brain — the answer is the ranked brain hits, mechanically cited.
-    const r = shellCli(["brain", query]);
+    const r = shellCli(["brain", "--", query]);
     return sendJson(res, 200, { query, mode, answer: r.stdout, ok: r.ok, citations: extractCitations(r.stdout) });
   }
 

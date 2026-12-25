@@ -1,0 +1,15 @@
+// decide.test.ts: the shape call must hear everyday word forms, not only the singular.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { decideShape } from "./decide.js";
+
+test("decideShape hears notifications, sensors, widgets and live activities", () => {
+  const agent = decideShape("an agent app that sends notifications and reads sensors");
+  assert.equal(agent.shape, "native");
+  assert.deepEqual(agent.signals, ["sensors", "proactive push"]);
+
+  for (const brief of ["an app with widgets", "an app with live activities", "an app with a live activity", "an app that runs background tasks"]) {
+    assert.equal(decideShape(brief).shape, "native", brief);
+  }
+  assert.equal(decideShape("a reactive cloud-backed recipe list").shape, "pwa");
+});
