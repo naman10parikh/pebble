@@ -34,7 +34,9 @@ export interface RunOptions {
 export function runWrapped(cmd: WrappedCommand, opts: RunOptions = {}): RunResult {
   const viaNpx = opts.viaNpx ?? true;
   const bin = viaNpx ? "npx" : cmd.bin;
-  const args = viaNpx ? [cmd.bin, ...cmd.args] : [...cmd.args];
+  // The npm package named `eas` is an unrelated library; the EAS tool ships as `eas-cli`, pinned here.
+  const npxPackage = cmd.bin === "eas" ? "eas-cli@20.1.0" : cmd.bin;
+  const args = viaNpx ? [npxPackage, ...cmd.args] : [...cmd.args];
   const logCmd = opts.logCmd ?? `${cmd.bin} ${cmd.args[0] ?? ""}`.trim();
 
   const start = Date.now();
@@ -45,7 +47,16 @@ export function runWrapped(cmd: WrappedCommand, opts: RunOptions = {}): RunResul
     // so we can't filter it). pebble manages toolchain env explicitly via opts.env — it never
     // wants a spawned eas/expo to silently inherit a repo `.env`. Defense-in-depth + clean
     // stdout contract for agents that scrape `pebble doctor`. Caller's opts.env still wins.
-    env: { EXPO_NO_DOTENV: "1", ...process.env, ...opts.env },
+    // The undefined keys are ones eas and expo never need: Node drops them, so the child never sees them.
+    env: {
+      EXPO_NO_DOTENV: "1",
+      ...process.env,
+      ANTHROPIC_API_KEY: undefined,
+      CLAUDE_CODE_OAUTH_TOKEN: undefined,
+      E2B_API_KEY: undefined,
+      GITHUB_PERSONAL_ACCESS_TOKEN: undefined,
+      ...opts.env,
+    },
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -55,7 +66,10 @@ export function runWrapped(cmd: WrappedCommand, opts: RunOptions = {}): RunResul
   const status: RunStatus = code === 0 ? "ok" : "error";
 
   if (opts.log !== false) {
-    logRun({ cmd: logCmd, durationMs, status });
+    const isBuild = cmd.bin === "eas" && cmd.args[0] === "build";
+    const buildIds = isBuild ? parseBuildIds(res.stdout ?? "") : [];
+    // An empty string is left out of the log line by logRun. `--platform all` yields two ids.
+    logRun({ cmd: logCmd, durationMs, status, eas_build_id: buildIds.join(",") });
   }
 
   return {
@@ -64,4 +78,18 @@ export function runWrapped(cmd: WrappedCommand, opts: RunOptions = {}): RunResul
     stderr: res.stderr ?? (res.error ? res.error.message : ""),
     durationMs,
   };
+}
+
+/** Read the build ids out of `eas build --json` output (one object or an array). [] when there are none. */
+export function parseBuildIds(stdout: string): string[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stdout);
+  } catch {
+    return []; // Intentionally silent: no JSON means no confirmed id.
+  }
+  const items: unknown[] = Array.isArray(parsed) ? parsed : [parsed];
+  return items
+    .map((item) => (item as { id?: unknown } | null)?.id)
+    .filter((id): id is string => typeof id === "string" && id !== "");
 }

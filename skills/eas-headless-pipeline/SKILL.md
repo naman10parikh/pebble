@@ -53,6 +53,8 @@ Capture the returned **build id** — that's the handle for status polling (via 
 build:list`), not a blocking wait. If the build fails at "Prepare project" with no code change and the failure
 is clustered, it's an **EAS infra regression** (SCENARIO 1) — check status.expo.dev, don't debug the repo.
 Gradle "daemon disappeared" = huge bundle → use the `large` resource class + Expo Atlas (KNOWN-PITFALLS §3).
+**Run killed, or no build id?** The build may still have reached EAS. Before firing again, run
+`eas build:list --limit 5 --json --non-interactive` and match profile, commit and start time.
 
 ### Step 4 — Submit, flagging the walls (model: opus)
 ```
@@ -71,6 +73,12 @@ eas update --channel <c> --environment <e> --message "<msg>" --non-interactive
 if it touches native capability, it's NOT an OTA (hand off to `ota-safety` and rebuild). Pin Expo patch
 versions so the `fingerprint` runtimeVersion is stable (non-determinism mis-targets OTAs — KNOWN-PITFALLS §2).
 
+### Step 6: Read it back before you say done
+Add `--json --non-interactive` to each. No match means NOT CONFIRMED: find out why before sending again.
+- **Build:** `eas build:list` shows the id as finished.
+- **Update:** `eas update:list --branch <b> --limit 1` shows your message and runtime version.
+- **Submit:** `eas submit:list` shows it finished. If the pinned eas-cli lacks it, check the store console.
+
 ## Output format
 ```
 ACTION: build | submit | update
@@ -79,7 +87,7 @@ AUTH: EXPO_TOKEN (env/gh-secret) [+ ASC API key for iOS submit]  — never logge
 EAS-CLI PIN: <x.y.z> (verified current-enough via npm view: yes/no)
 FLAGS ASSERTED: --non-interactive ✓ [--no-wait ✓ --json ✓ on build] [--environment <e> ✓ on update]
 WALLS FLAGGED: <none | first-Play-upload manual | TestFlight≠production | 2FA→ASC-key | infra-regression>
-RESULT: <build id | submit status | update branch>
+RESULT: <build id | submit status | update branch> (read back: <status | NOT CONFIRMED + why>)
 ```
 
 ## Anti-patterns

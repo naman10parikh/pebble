@@ -58,13 +58,13 @@ guessing.
 
 [.github/workflows/acceptance.yml](.github/workflows/acceptance.yml) (red-blocking, `macos-latest`):
 `pebble version-check` → `pebble init ./_acceptance --sdk 58 --template default@sdk-58` → `pebble doctor` →
-`eas config --platform ios --non-interactive` → `pebble screenshot --platform ios ./_acceptance/boot.png` →
+`eas config --platform ios --profile preview --non-interactive` → `pebble screenshot --platform ios ./_acceptance/boot.png` →
 `test -s boot.png`. Degrades to structural-only without `EXPO_TOKEN`.
 
 ## Optional
 
-- [.claude-plugin/plugin.json](.claude-plugin/plugin.json) and [.claude-plugin/marketplace.json](.claude-plugin/marketplace.json): the Claude Code plugin. `/plugin install pebble --marketplace naman10parikh/pebble`.
-- [hooks/hooks.json](hooks/hooks.json): the plugin's headless-flag hook; [.claude/settings.json](.claude/settings.json) holds this repo's own hooks (the gate and the EAS run logger).
+- [.claude-plugin/plugin.json](.claude-plugin/plugin.json) and [.claude-plugin/marketplace.json](.claude-plugin/marketplace.json): the Claude Code plugin. `/plugin marketplace add naman10parikh/pebble`, then `/plugin install pebble@pebble`.
+- [hooks/hooks.json](hooks/hooks.json): the plugin's headless-flag hook; [.claude/settings.json](.claude/settings.json) holds this repo's own hooks (the gate, the EAS run logger, and two guards against dangerous commands and secret reads).
 - [gemini-extension.json](gemini-extension.json): the Gemini CLI extension. `gemini extensions install https://github.com/naman10parikh/pebble`.
 - [.well-known/agent.json](.well-known/agent.json): the A2A agent card.
 - [dsip.json](dsip.json): the self-improvement contract; [workflows/rsi.workflow.js](workflows/rsi.workflow.js) is the nightly loop.

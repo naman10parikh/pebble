@@ -11,6 +11,26 @@
             "command": "bash \"$CLAUDE_PROJECT_DIR/hooks/pretooluse-mobile-gate.sh\""
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-dangerous-commands.cjs\"",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Edit|Write|Bash|Grep|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-secrets.cjs\"",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -24,5 +44,8 @@
         ]
       }
     ]
-  }
+  },
+  "claudeMdExcludes": [
+    "**/.claude/rules/steps/**"
+  ]
 }

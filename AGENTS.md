@@ -21,7 +21,7 @@ guess.**
 
 **Rule 0 — never quote a version from memory.** pebble's (and your) training memory is **one era behind**:
 it anchored on Expo **SDK 53 / RN 0.80** with the legacy bridge still shippable. **That world is gone.** June 2026
-is **SDK 56 / RN 0.85** (RN 0.86.0 already on npm), Legacy Architecture **removed** in RN 0.83 / SDK 55 (no
+was **SDK 56 / RN 0.85**, and the acceptance test already scaffolds SDK 58. Legacy Architecture was **removed** in RN 0.83 / SDK 55 (no
 `newArchEnabled:false` escape hatch), Hermes V1 default, CodePush dead, Expo Go demoted to a beginner tool. Run
 `pebble version-check` (which shells `npm view`) before pinning anything. (`brain/KNOWN-PITFALLS.md` §0, §9.)
 
@@ -33,7 +33,7 @@ npx -y -p github:naman10parikh/pebble pebble-mcp           # the MCP server (std
 claude mcp add --transport stdio pebble -- npx -y -p github:naman10parikh/pebble pebble-mcp
 ```
 
-In Claude Code, `/plugin install pebble --marketplace naman10parikh/pebble` brings the 5 skills, the two personas,
+In Claude Code, `/plugin marketplace add naman10parikh/pebble` then `/plugin install pebble@pebble` brings the 5 skills, the two personas,
 the headless-flag hook and the MCP server together.
 
 ## How to call pebble
@@ -45,16 +45,16 @@ non-zero on failure; pebble never writes a secret to stdout/logs.
 
 | Command | What it does |
 | --- | --- |
-| `pebble init [dir] --sdk <n> [--template default@sdk-<n>]` | Scaffold a New-Arch Expo app (SDK pinned explicitly), in an isolated FS; boots in the sim. |
+| `pebble init [dir] --sdk <n> [--template default@sdk-<n>]` | Scaffold a New-Arch Expo app into `dir` (SDK pinned explicitly) and add `eas.json` if missing. It does not boot a simulator. |
 | `pebble doctor` | `expo-doctor` + Rule-0 version check + the 60-second triage — the cheapest gate that exists. |
 | `pebble decide "<brief>"` | The shape call (RN/PWA/bare/Flutter) via the **"3+ → native"** rule; prints the rationale. |
 | `pebble build --platform <ios\|android\|all> --profile <p>` | Headless `eas build` (`--non-interactive --no-wait --json` injected); returns a build id. |
-| `pebble submit --platform <ios\|android> --latest` | Headless `eas submit` (ASC API key / Play service-account; warns on the manual first-Play-upload wall). |
-| `pebble update --channel <c> --environment <e> -m "<msg>"` | OTA via `eas update` (**`--environment` ENFORCED**); blocks if a native change is detected. |
+| `pebble submit --platform <ios\|android> --latest` | Headless `eas submit` (ASC API key / Play service-account). It does not warn that the first Play upload must be done by hand; only the MCP tool does. |
+| `pebble update --channel <c> --environment <e> -m "<msg>"` | OTA via `eas update` (**`--environment` ENFORCED**). It does NOT detect native changes: check the diff yourself first. |
 | `pebble screenshot [--platform ios\|android] [out.png]` | The verify-as-USER primitive: `simctl`/`adb` screenshot → a path you READ. |
-| `pebble review-check` | Store-rejection pre-flight: 2.5.2 self-mod scan · consent modal · age rating · UGC duty. |
+| `pebble review-check` | Prints a fixed store-review checklist (2.5.2, 4.3, consent, age rating, UGC). It does not read the app and always exits 0. |
 | `pebble brain "<query>"` | BM25 over `brain/*.md` — taste/pitfalls/scenarios before you guess. |
-| `pebble runs [--last <n>]` | Observability: tail/aggregate `logs/runs.jsonl` (model · duration · cost · build id). |
+| `pebble runs [--last <n>]` | Observability: prints the last lines of `logs/runs.jsonl` (model · duration · build id · status). It shows no cost and no totals. |
 | `pebble version-check` | Rule 0 only: `npm view` RN/expo/eas-cli → diff `brain/TOOL-MATRIX.md`. |
 
 ### MCP server (JSON-RPC over stdio)
@@ -64,14 +64,14 @@ straight from GitHub as `pebble`, and `.mcp.dev.json` starts the local build. `t
 
 ```
 pebble_decide_shape   { brief, needs? }                 → { shape, rationale, ios_pwa_walls? }
-pebble_init           { dir, sdk, template? }           → { ok, sdk, files[], sim_boot }
-pebble_doctor         { dir? }                           → { passed, issues[], versions{} }
-pebble_eas_build      { platform, profile }             → { build_id, status, url? }
+pebble_init           { dir, sdk, template? }           → { ok, sdk, durationMs }   # writes no eas.json; the CLI does
+pebble_doctor         { dir? }                           → { passed, durationMs }    # issues are in the text
+pebble_eas_build      { platform, profile, dir? }       → { status, build_ids[], durationMs }  # "unconfirmed" = no id: run `eas build:list --json --non-interactive` first
 pebble_eas_submit     { platform }                      → { status, warning? }   # manual-first-Play-upload
-pebble_eas_update     { channel, environment, message } → { ok, branch }         # rejects native-touching diffs
+pebble_eas_update     { channel, environment, message } → { ok, branch, durationMs }  # does not detect native changes
 pebble_screenshot     { platform?, path? }              → { path }
-pebble_review_check   { dir? }                           → { risks[], blocking }  # 2.5.2/4.3/5.1.2(i)
-pebble_brain_query    { q, k? }                          → { hits:[{file,line,text}] }
+pebble_review_check   { dir? }                           → { risks[], blocking }  # a fixed checklist; it reads no app and blocking is always false
+pebble_brain_query    { q, k? }                          → { ok, hits:[{file,score,text}] }
 pebble_version_check  {}                                 → { rn, expo, eas_cli, drift }
 ```
 
@@ -92,6 +92,39 @@ Mobile-domain personas under [`.claude/agents/`](.claude/agents/): **`build-doct
 the 60-second triage + the 5 breakage categories — the highest-reuse fleet persona) and **`store-reviewer`**
 (audits a config vs Guideline 2.5.2/4.3/5.1.2(i)).
 
+## Working on this repo
+
+Node 22 or later, from the repo root:
+
+```bash
+npm ci && npm run build
+npm test && node eval/run.mjs
+```
+
+- **Rebuild after every edit, before the tests and the evals.** `eval/run.mjs` imports `dist/index.js`, and one test in
+  `npm test` runs `dist/cli.js`. Without a build they fail. With an old build they check the old code. `npm test` does not run the evals.
+- **Fixing a bug:** first add a test that fails, next to the code in `src/`, named `<name>.test.ts`. `npm test` finds it.
+- **Done means** the commands above pass, and you ran the thing you changed and read its output, for example
+  `node dist/cli.js decide "<brief>"`. Commands that call `eas` or `expo`, and `doctor`, add a line to `logs/runs.jsonl`, which is
+  in git. Run `git status` before you commit. `ci.yml` runs the same steps. `acceptance.yml` also scaffolds a real app on macOS. Its
+  `eas config` and screenshot steps can fail without turning the run red, so read their logs.
+- **Green evals do not prove a prompt change is good.** L1 and L2 call no model. L2 grades the answers stored in
+  `eval/golden/`.
+- **To test with a model,** set `ANTHROPIC_API_KEY` and `PEBBLE_L3_MODEL`, then run `node eval/run.mjs --l3`. It costs tokens.
+  It loads `identity/SOUL.md`, not `AGENTS.md` or `CLAUDE.md`. It also exits 0 when it skips or every call fails, so look for
+  the line that ends `judged tasks passed` and check the skipped count.
+- **The Bash hook reads the whole command.** It blocks `eas-cli`, or `eas` or `expo` followed by a space, unless `--non-interactive` is also
+  there. That includes a grep or a commit message. For commit text, use `git commit -F <file>`.
+- `node tests/cockpit.spec.ts` is a separate browser test. It needs Playwright installed outside this repo. Set
+  `PLAYWRIGHT_PKG` to its `index.mjs` if it is not in the default global path.
+
+## The acceptance test (the operational "done" bar)
+
+`.github/workflows/acceptance.yml` (red-blocking, `macos-latest`): `pebble version-check` → `pebble init
+./_acceptance --sdk 58 --template default@sdk-58` → `pebble doctor` → `eas config --platform ios
+--profile preview --non-interactive` → `pebble screenshot --platform ios ./_acceptance/boot.png` → `test -s boot.png`. Degrades to
+structural-only (scaffold + doctor + L1 shape gate still red-block) when `EXPO_TOKEN` is unprovisioned.
+
 ## What pebble REFUSES (the boundary — name the right sibling and stop)
 
 - **NOT web.** Next.js / Tailwind / shadcn / responsive-web shells are **pixel's** vertical. pebble does RN +
@@ -108,9 +141,12 @@ the 60-second triage + the 5 breakage categories — the highest-reuse fleet per
 - **NEVER cross the OTA wall** (ship native capability as an OTA) and **NEVER quote a version from memory**
   (Rule 0).
 
-## The acceptance test (the operational "done" bar)
+## Where the harness is
 
-`.github/workflows/acceptance.yml` (red-blocking, `macos-latest`): `pebble version-check` → `pebble init
-./_acceptance --sdk 58 --template default@sdk-58` → `pebble doctor` → `eas config --platform ios
---non-interactive` → `pebble screenshot --platform ios ./_acceptance/boot.png` → `test -s boot.png`. Degrades to
-structural-only (scaffold + doctor + L1 shape gate still red-block) when `EXPO_TOKEN` is unprovisioned.
+- `.claude/rules/core.md` loads in every chat. The other files in `.claude/rules/` load only for the files they match.
+- `.claude/skills/` and `.claude/agents/` help an agent work on this repo. pebble's own product skills are in `skills/`, and
+  its two product personas, `build-doctor` and `store-reviewer`, are also in `.claude/agents/`.
+- `.claude/settings.json` wires the hooks: the headless-flag gate and the EAS run logger in `hooks/`, and two guards in
+  `.claude/hooks/` that refuse dangerous commands and secret files. Test the guards with
+  `node --test .claude/hooks/check-guards.mjs`.
+- Smaller models: remove the claudeMdExcludes line in .claude/settings.json to load .claude/rules/steps/.

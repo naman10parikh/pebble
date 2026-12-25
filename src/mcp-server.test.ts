@@ -5,7 +5,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TOOLS, callTool } from "./mcp-server.js";
+import { TOOLS, callTool, easBuildResult } from "./mcp-server.js";
 
 test("tools/list exposes all 10 §4 tools including the two named in the DONE bar", () => {
   // Widen to string[] so .includes() accepts arbitrary expected names (TOOLS is `as const`).
@@ -89,6 +89,25 @@ test("pebble_eas_update with an empty environment is REJECTED (SCENARIO-5 hole, 
     /non-empty --environment/,
     "whitespace-only environment must throw too",
   );
+});
+
+test("pebble_eas_update says plainly that it does not detect native changes", () => {
+  const description: string = TOOLS.find((t) => t.name === "pebble_eas_update")?.description ?? "";
+  assert.match(description, /Does NOT detect native changes/);
+});
+
+test("pebble_eas_build returns the build ids, and says unconfirmed when there is none", () => {
+  const report = (code: number, stdout: string) =>
+    (
+      easBuildResult({ code, stdout, stderr: "", durationMs: 1 }, "all/preview") as {
+        structuredContent: { status: string; build_ids: string[] };
+      }
+    ).structuredContent;
+  assert.deepEqual(report(0, '[{"id":"a1"},{"id":"b2"}]\n'), { status: "ok", build_ids: ["a1", "b2"], durationMs: 1 });
+  for (const stdout of ["", "not json", "[]", "{}", "[null]"]) {
+    assert.deepEqual(report(0, stdout), { status: "unconfirmed", build_ids: [], durationMs: 1 }, `stdout: ${stdout}`);
+  }
+  assert.equal(report(1, "").status, "error");
 });
 
 test("an unknown tool name throws (mapped to a structured JSON-RPC error upstream)", () => {
