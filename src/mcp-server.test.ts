@@ -110,6 +110,15 @@ test("pebble_eas_build returns the build ids, and says unconfirmed when there is
   assert.equal(report(1, "").status, "error");
 });
 
+test("a failed tool run is marked isError, and a good one is not", () => {
+  const build = (code: number) =>
+    easBuildResult({ code, stdout: '{"id":"a1"}', stderr: "no token", durationMs: 1 }, "ios/preview") as { isError?: boolean };
+  assert.equal(build(1).isError, true, "failed build");
+  assert.equal(build(0).isError, undefined, "fired build");
+  const search = callTool("pebble_brain_query", { q: "" }) as { isError?: boolean };
+  assert.equal(search.isError, true, "failed search");
+});
+
 test("an unknown tool name throws (mapped to a structured JSON-RPC error upstream)", () => {
   assert.throws(() => callTool("pebble_nonexistent", {}), /Unknown tool/);
 });

@@ -30,12 +30,11 @@ test("the EAS log hook records the build id, pinned or not, and never the projec
       .trim()
       .split("\n")
       .map((line) => JSON.parse(line) as { cmd: string; eas_build_id?: string });
-    assert.equal(rows.length, 3);
+    assert.equal(rows.length, 2, "build:list only reads old builds, so it writes no line");
     for (const row of rows.slice(0, 2)) {
       assert.equal(row.cmd, "eas build --platform ios");
       assert.equal(row.eas_build_id, BUILD_ID);
     }
-    assert.equal(rows[2]?.eas_build_id, undefined, "build:list only reads old builds");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

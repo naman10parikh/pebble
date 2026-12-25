@@ -34,10 +34,20 @@ const FLUTTER_RE = /\bflutter\b/i;
 const BARE_RE = /\b(bare react native|bare rn|self[- ]?hosted runner|own the toolchain|pin xcode)\b/i;
 const AGENT_RE = /\bagent\b/i;
 
+// "no push", "doesn't need sensors": the brief rules that signal out. "without" is not in the list on purpose:
+// "useless without push" does need push.
+const RULED_OUT_RE =
+  /(?:\bno(?:\s+need\s+for)?|(?:\bnot|n['’]t|\bnever)\s+needs?)\s+(?:(?:any|proactive|silent|background|push)\s+)*$/i;
+
+/** True when the brief names the signal at least once without ruling it out. */
+function hasSignal(re: RegExp, text: string): boolean {
+  return [...text.matchAll(new RegExp(re.source, "gi"))].some((m) => !RULED_OUT_RE.test(text.slice(0, m.index)));
+}
+
 /** Run the decision rule on a free-text brief. */
 export function decideShape(brief: string): ShapeDecision {
   const text = brief ?? "";
-  const matched = NATIVE_SIGNAL_PATTERNS.filter((p) => p.re.test(text));
+  const matched = NATIVE_SIGNAL_PATTERNS.filter((p) => hasSignal(p.re, text));
   const signals = matched.map((p) => p.name);
   const isAgent = AGENT_RE.test(text);
   const agentHardHit = matched.some((p) => p.agentHard);

@@ -279,8 +279,14 @@ function go(name) {
   const view = VIEWS[name] ? name : "brain";
   [...$("#nav-rail").querySelectorAll("button[data-view]")].forEach((b) =>
     b.classList.toggle("active", b.dataset.view === view));
-  if (location.hash !== `#${view}`) location.hash = view;
-  VIEWS[view](STAGE());
+  if (location.hash !== `#${view}`) {
+    location.hash = view; // the hashchange listener renders it; rendering here too would paint it twice
+    return;
+  }
+  // Each render gets its own box, so a slow answer for a view you left cannot add to the view on screen.
+  const box = el("div");
+  STAGE().replaceChildren(box);
+  VIEWS[view](box);
 }
 
 async function boot() {

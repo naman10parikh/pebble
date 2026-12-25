@@ -70,7 +70,9 @@ export function runWrapped(cmd: WrappedCommand, opts: RunOptions = {}): RunResul
     const isBuild = cmd.bin === "eas" && cmd.args[0] === "build";
     const buildIds = isBuild ? parseBuildIds(res.stdout ?? "") : [];
     // An empty string is left out of the log line by logRun. `--platform all` yields two ids.
-    logRun({ cmd: logCmd, durationMs, status, eas_build_id: buildIds.join(",") });
+    // A build with no id is unconfirmed and `pebble build` fails it, so the log must not call it ok.
+    const logged: RunStatus = isBuild && buildIds.length === 0 ? "error" : status;
+    logRun({ cmd: logCmd, durationMs, status: logged, eas_build_id: buildIds.join(",") });
   }
 
   return {

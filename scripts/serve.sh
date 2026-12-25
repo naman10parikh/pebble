@@ -8,9 +8,9 @@ set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO"
 
-# The cockpit's ask-the-employee + brain views shell dist/cli.js — ensure it exists.
-if [ ! -f "dist/cli.js" ]; then
-  echo "[serve] dist/cli.js missing — building…"
+# The cockpit's ask-the-employee + brain views shell dist/cli.js — ensure it exists and is newer than src/.
+if [ ! -f "dist/cli.js" ] || [ -n "$(find src -name '*.ts' -newer dist/cli.js)" ]; then
+  echo "[serve] dist/cli.js missing or stale — building…"
   npm run build
 fi
 

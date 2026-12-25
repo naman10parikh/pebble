@@ -15,7 +15,7 @@ test("an Android screenshot path with shell syntax is used as it is, not run", a
       cpSync(fileURLToPath(new URL(`../${dir}/`, import.meta.url)), join(root, "dist", dir), { recursive: true });
     }
     writeFileSync(join(root, "package.json"), '{"type":"module"}');
-    writeFileSync(join(root, "adb"), "#!/bin/sh\necho picture\n", { mode: 0o755 });
+    writeFileSync(join(root, "adb"), "#!/bin/sh\nprintf '\\211PNG\\r\\n\\032\\n'\n", { mode: 0o755 });
     const copy = (await import(
       pathToFileURL(join(root, "dist", "wrappers", "simctl.js")).href
     )) as typeof import("./simctl.js");
