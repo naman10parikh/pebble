@@ -41,7 +41,7 @@
     {
       "id": "eas-build",
       "name": "Build headlessly via EAS",
-      "description": "Run an EAS Build headlessly (--non-interactive --no-wait --json injected) and return a build id. Exposed as `pebble build` and the `pebble_eas_build` MCP tool.",
+      "description": "Run an EAS Build headlessly (--non-interactive --no-wait --json injected) and start a cloud build. `pebble build` prints the EAS output with the build id; the `pebble_eas_build` MCP tool returns only a status.",
       "tags": ["eas", "build", "headless", "ci"],
       "examples": [
         "Build the iOS app on the preview profile.",
@@ -61,7 +61,7 @@
     {
       "id": "eas-ota",
       "name": "Ship an OTA update within the wall",
-      "description": "Ship a JS/asset-only OTA via `eas update` (--environment ENFORCED), rejecting any native-touching diff (the 'Native module cannot be null' wall = Apple Guideline 2.5.2). Exposed as `pebble update` and the `pebble_eas_update` MCP tool.",
+      "description": "Ship a JS/asset-only OTA via `eas update` (--environment ENFORCED). It does not detect native changes, so check the diff first (the 'Native module cannot be null' wall = Apple Guideline 2.5.2). Exposed as `pebble update` and the `pebble_eas_update` MCP tool.",
       "tags": ["eas", "ota", "expo-updates", "fingerprint"],
       "examples": [
         "Is this change safe to ship as an OTA?",

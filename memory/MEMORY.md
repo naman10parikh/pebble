@@ -90,6 +90,6 @@ steps) · NOT Flutter/Swift/Kotlin (recommend native, build in RN/Expo).
   - `brain/OPINIONS.md` — taste stances (always/never + the why + the asterisk).
   - `brain/GAPS-AND-DISPUTES.md` — live disputes (the to-shrink RSI surface; #45772 is the #1 experiment).
   - `brain/TOOL-MATRIX.md` — default-vs-alt tools, secrets handling, §6 ecosystem watch.
-- **Acceptance bar:** `pebble init ./_acceptance --sdk 56 --template default@sdk-56` → boots in the iOS
+- **Acceptance bar:** `pebble init ./_acceptance --sdk 58 --template default@sdk-58` → boots in the iOS
   simulator + a valid EAS build config (validated via `eas config`, NOT a nonexistent `--dry-run`). Pin the
   SDK explicitly — `@latest` silently scaffolds the legacy SDK-54 transition default. (PLAN §5.)

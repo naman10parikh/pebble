@@ -131,11 +131,11 @@ Every wrapped `eas`/`expo` call injects `--non-interactive` (anti-TTY-hang); `--
 | Command | What it does |
 | --- | --- |
 | `pebble decide "<brief>"` | The shape call (RN/PWA/bare/Flutter) via the **"3+ → native"** rule. |
-| `pebble init [dir] --sdk <n> --template default@sdk-<n>` | Scaffold a New-Arch Expo app (SDK pinned), boots in the sim. |
+| `pebble init [dir] --sdk <n> --template default@sdk-<n>` | Scaffold a New-Arch Expo app (SDK pinned) and add `eas.json` if missing. |
 | `pebble doctor` | `expo-doctor` + Rule-0 version check + the 60-second triage. |
 | `pebble build` / `pebble submit` / `pebble update` | Headless EAS build / submit / OTA. |
 | `pebble screenshot` | The verify-as-USER primitive: `simctl`/`adb` screenshot → READ it. |
-| `pebble review-check` | Store-rejection pre-flight (Guideline 2.5.2/4.3/5.1.2(i)). |
+| `pebble review-check` | Prints a fixed store-review checklist (2.5.2, 4.3, consent, age rating, UGC). It does not read the app. |
 | `pebble brain "<q>"` | BM25 over the expertise brain. |
 | `pebble runs` · `pebble version-check` | Observability tail · Rule-0 drift check. |
 
@@ -145,7 +145,7 @@ Full surface — CLI + MCP tools + NOT-list: [`AGENTS.md`](AGENTS.md). Agent-rea
 
 [`.github/workflows/acceptance.yml`](.github/workflows/acceptance.yml) (red-blocking, `macos-latest`):
 `pebble version-check` → `pebble init ./_acceptance --sdk 58 --template default@sdk-58` → `pebble doctor` →
-`eas config --platform ios --non-interactive` → `pebble screenshot --platform ios ./_acceptance/boot.png` →
+`eas config --platform ios --profile preview --non-interactive` → `pebble screenshot --platform ios ./_acceptance/boot.png` →
 `test -s boot.png`. Degrades to structural-only (scaffold + doctor + L1 shape gate still red-block) without
 `EXPO_TOKEN`.
 

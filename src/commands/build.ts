@@ -3,7 +3,10 @@
 // build fires + polls (--no-wait --json); update ENFORCES --environment (the gate throws on omission).
 // Source: PLAN §4 command tree, brain/TOOL-MATRIX.md §3, brain/KNOWN-PITFALLS.md §9 (SCENARIO 5).
 
+import { parseBuildIds } from "../lib/exec.js";
 import { easBuild, easSubmit, easUpdate, type Platform } from "../wrappers/eas.js";
+
+const BUILD_STATUS_CMD = "npx eas-cli build:list --limit 5 --json --non-interactive";
 
 function emit(res: { code: number; stdout: string; stderr: string; durationMs: number }, ok: string): number {
   if (res.stdout) process.stdout.write(res.stdout);
@@ -15,7 +18,16 @@ function emit(res: { code: number; stdout: string; stderr: string; durationMs: n
 /** `pebble build --platform <ios|android|all> --profile <p>` — fires the cloud build, returns the id (via --json). */
 export function runBuild(platform: Platform, profile: string, cwd?: string): number {
   console.log(`pebble build: firing eas build --platform ${platform} --profile ${profile} (headless, --no-wait)…`);
-  return emit(easBuild(platform, profile, cwd), "pebble build: fired. Poll status with `pebble runs` / `eas build:list`.");
+  const res = easBuild(platform, profile, cwd);
+  const ids = parseBuildIds(res.stdout);
+  if (res.code === 0 && ids.length === 0) {
+    if (res.stdout) process.stdout.write(res.stdout);
+    console.error(
+      `pebble build: EAS returned no build id, so this build is unconfirmed. Check \`${BUILD_STATUS_CMD}\` before you fire it again.`,
+    );
+    return 1;
+  }
+  return emit(res, `pebble build: fired ${ids.join(", ")}, not finished yet. Poll status with \`${BUILD_STATUS_CMD}\`.`);
 }
 
 /** `pebble submit --platform <ios|android> --latest` — store submit (paid creds; warns on 1st Play upload). */

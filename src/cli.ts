@@ -96,7 +96,7 @@ export function buildProgram(): Command {
     .option("--latest", "submit the latest build (default)", true)
     .action((opts: { platform: string }) => process.exit(runSubmit(opts.platform as "ios" | "android")));
 
-  // update — OTA via eas update (--environment ENFORCED; blocks on a native change).
+  // update — OTA via eas update (--environment ENFORCED; does not detect native changes).
   program
     .command("update")
     .description("OTA via eas update (--environment ENFORCED — the #1 CI break if omitted)")

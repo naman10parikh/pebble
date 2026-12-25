@@ -1,6 +1,6 @@
 # pebble — LEARNINGS (append-only)
 
-Every error → root cause → rule. Auto-compressed when >500 lines (memory-compress.sh).
+Every error → root cause → rule. When this file passes 500 lines, move the oldest entries to `memory/archive/`.
 
 ## 2026-10-19 — the nightly loop had never passed
 **What broke:** all 128 runs of `.github/workflows/rsi.yml` since June failed, every night.

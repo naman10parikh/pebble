@@ -1,6 +1,8 @@
 // flags.test.ts — asserts the anti-TTY-hang invariants (HARNESS-OVERRIDES §4 / B3 verify).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import {
   injectNonInteractive,
   assertUpdateEnvironment,
@@ -70,6 +72,22 @@ test("wrapEas update with empty --environment throws (gate fires before spawn �
 
 test("assertUpdateEnvironment ignores non-update commands", () => {
   assert.doesNotThrow(() => assertUpdateEnvironment(["build", "--platform", "ios"]));
+});
+
+test("the PreToolUse hook allows npm lookups and still blocks unsafe eas and expo calls", () => {
+  // dist-test/lib and src/lib are both two levels below the repo root.
+  const hook = fileURLToPath(new URL("../../hooks/pretooluse-mobile-gate.sh", import.meta.url));
+  const rc = (command: string) =>
+    spawnSync("bash", [hook], {
+      input: JSON.stringify({ tool_name: "Bash", tool_input: { command } }),
+      encoding: "utf8",
+    }).status;
+  assert.equal(rc("npm view expo dist-tags --json"), 0);
+  assert.equal(rc("npm view eas-cli version"), 0);
+  assert.equal(rc("eas build --platform ios --non-interactive"), 0);
+  assert.equal(rc("eas build --platform ios"), 2);
+  assert.equal(rc("npm view expo version && npx eas build --platform ios"), 2);
+  assert.equal(rc("eas update --channel x --non-interactive"), 2);
 });
 
 test("wrapEas update without --environment throws (the gate fires before spawn)", () => {

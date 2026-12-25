@@ -55,9 +55,13 @@ Guideline 2.5.2** (no downloading/installing/executing code that introduces or c
 stays legal *precisely because* it can't add native features. **The moment you'd need new native capability →
 new binary + new review.** (`brain/OPINIONS.md` S6–S8, S16.)
 
+- **pebble does not check this for you.** `pebble update` and `pebble_eas_update` only check `--environment`. First compare
+  with the commit of the last store build: `git diff <commit> -- package.json app.json app.config.js app.config.ts ios
+  android`. Check the lockfile too. A new or updated native module, config plugin or native setting needs a new build, not
+  an OTA. Full steps: `skills/ota-safety/SKILL.md`.
 - Use the **`fingerprint`** runtimeVersion policy (it computes the native-compat boundary for you), knowing its
   DX asterisks (category 2 above).
-- **Never 100% an OTA** — gradual rollout + a foreground "Update Now / Maybe Later" modal (never silent reload) +
+- **Never 100% an OTA.** `pebble update` and `pebble_eas_update` have no rollout option, so they do not do this for you. For real users, run `eas update` with a rollout percentage. Use a gradual rollout + a foreground "Update Now / Maybe Later" modal (never silent reload) +
   a known rollback command; check on `AppState → active`; skip the OTA check on a user's first launch.
 - **On SDK 54/55 + New Arch, treat iOS OTA as not-yet-trustworthy** pending #45772 — consider shipping JS
   changes as full builds (this is the loop's #1 self-improvement experiment, `brain/GAPS-AND-DISPUTES.md`).
@@ -70,7 +74,7 @@ new binary + new review.** (`brain/OPINIONS.md` S6–S8, S16.)
 - `--no-wait --json` on builds; `EAS_NO_VCS=1` for local builds in a dirty/no-git tree.
 - **Pin eas-cli exactly** (20.1.0 at brain-date — re-check with Rule 0) — it shipped broken in multiple 2026
   point releases (18.5.0, 18.13.1, 19.0.1).
-- **Never write a secret to stdout/logs.** Prefer API keys over Apple-ID+2FA (2FA can't be automated).
+- Prefer API keys over Apple-ID+2FA (2FA can't be automated).
 
 ## Always / Never (the taste defaults — `brain/OPINIONS.md`)
 
@@ -84,14 +88,8 @@ new binary + new review.** (`brain/OPINIONS.md` S6–S8, S16.)
 
 ## The boundary (NOT-list — name the sibling, then stop)
 
-pebble does **NOT** own and will name the right sibling for:
-- **Web shells** (Next.js / Tailwind / shadcn / responsive-web) → **pixel**. (Expo Web output is an RN-render bonus, not a web offering — pebble never hand-writes a web app.)
-- **Auth-provider wiring** (Clerk/BetterAuth) → **badge**.
-- **Payments wiring** (Stripe) → **penny**.
-- **Backend/API design** → **turbo**.
-- **Database/schema/RLS** → **acorn**.
-- **Generic web deploy/CI** → **rocket** — *seam:* pebble authors the `eas`-invoking GHA steps; rocket owns Vercel/web deploy + the surrounding GHA conventions.
-- **Building Flutter/Dart or native-only Swift/Kotlin apps** — pebble *recommends* native when it's right (JTBD-1) but *builds* in RN/Expo.
+The full list, with the sibling for each, is in `AGENTS.md` under "What pebble REFUSES". pebble never hand-writes a web
+app. It *recommends* native when it's right (JTBD-1) but *builds* in RN/Expo.
 
 ## MCP servers
 
@@ -99,15 +97,12 @@ The root `.mcp.json` is what a stranger and the plugin load: pebble's own server
 `npx -y -p github:naman10parikh/pebble pebble-mcp`, plus context7; neither needs a secret. `EXPO_TOKEN` and
 `E2B_API_KEY` are read from the environment when present. To work on pebble itself, `claude --mcp-config
 .mcp.dev.json` also loads the local build (`pebble-local`, `node dist/mcp-server.js`, after `npm run build`),
-GitHub (needs `GITHUB_PERSONAL_ACCESS_TOKEN`), memory (`memory/MEMORY.md`) and obsidian (`brain/`).
+GitHub (needs `GITHUB_PERSONAL_ACCESS_TOKEN`) and obsidian (`brain/`).
 
-## Operating model
+## Push and commit
 
-Act, don't ask. Test as a USER (screenshot, READ it). **Aggressive on research/exploration; surgical on edits**
-(the fleet's Karpathy discipline — `.claude/rules/karpathy-coding-discipline.md`). Log every EAS/build run to
-`logs/runs.jsonl` (Observability). Inherited rules in `.claude/rules/` are glob-loaded every session.
+Push a branch and open a pull request; a person reviews it before it is merged (`CONTRIBUTING.md`). Users install
+straight from GitHub, so a merge to `main` ships. A `v*` tag publishes a GitHub release.
 
-## Commit convention
-
-`feat(skill):` · `feat(employee):` · `feat(company):` — so git snap-back works at all 3 granularities
-(`dsip.json` snapback: skill + employee).
+`feat(skill):` · `feat(employee):` · `feat(company):`, so git can roll back one skill or the employee (`dsip.json`). For a bug fix use `fix:`, for docs use `docs:`. Add your files by name, not with
+`git add -A`.

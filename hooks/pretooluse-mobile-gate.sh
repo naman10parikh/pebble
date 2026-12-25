@@ -41,6 +41,8 @@ case "$TOOL_NAME" in
 esac
 
 # Nothing to inspect → allow.
+# A plain npm lookup names these packages but runs neither tool (Rule 0), so drop it before the checks.
+COMMAND="$(printf '%s' "$COMMAND" | sed -E 's,npm (view|info)( +[A-Za-z0-9@/._-]+)+,,g')"
 [ -z "$COMMAND" ] && exit 0
 
 # Only gate commands that actually invoke the mobile toolchain.

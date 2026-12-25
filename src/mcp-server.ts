@@ -35,7 +35,9 @@ import {
   simctlScreenshot,
   scaffoldInit,
   type Platform,
+  type RunResult,
 } from "./index.js";
+import { parseBuildIds } from "./lib/exec.js";
 
 // ---------------------------------------------------------------------------
 // Minimal JSON-RPC 2.0 types (no SDK — agentbench pattern)
@@ -136,7 +138,7 @@ const TOOLS = [
   {
     name: "pebble_eas_build",
     description:
-      "Headless eas build (--non-interactive --no-wait --json injected). Fires a cloud build and returns immediately. Requires EXPO_TOKEN in env (never passed as an arg).",
+      "Headless eas build (--non-interactive --no-wait --json injected). Fires a cloud build and returns its build_ids immediately; status is 'unconfirmed' when EAS gave no id. Requires EXPO_TOKEN in env (never passed as an arg).",
     inputSchema: {
       type: "object",
       properties: {
@@ -163,7 +165,7 @@ const TOOLS = [
   {
     name: "pebble_eas_update",
     description:
-      "OTA via eas update — --environment is ENFORCED (mandatory SDK 55+; omitting it is the #1 CI break). Rejects native-touching changes (those need a binary release, not an OTA). Requires EXPO_TOKEN in env.",
+      "OTA via eas update — --environment is ENFORCED (mandatory SDK 55+; omitting it is the #1 CI break). Does NOT detect native changes: check the diff first, because those need a binary release, not an OTA. Requires EXPO_TOKEN in env.",
     inputSchema: {
       type: "object",
       properties: {
@@ -255,10 +257,7 @@ function callTool(name: string, args: Args): unknown {
       const profile = str(args, "profile");
       if (platform === undefined || profile === undefined) throw new Error("pebble_eas_build: 'platform' and 'profile' are required.");
       const res = easBuild(platform as Platform, profile, str(args, "dir"));
-      return toolResult(res.code === 0 ? `eas build fired (${platform}/${profile})` : `eas build failed: ${res.stderr}`, {
-        status: res.code === 0 ? "ok" : "error",
-        durationMs: res.durationMs,
-      });
+      return easBuildResult(res, `${platform}/${profile}`);
     }
     case "pebble_eas_submit": {
       const platform = str(args, "platform");
@@ -297,6 +296,18 @@ function callTool(name: string, args: Args): unknown {
     default:
       throw new Error(`Unknown tool: ${name}`);
   }
+}
+
+/** Report a fired build with its ids. Exit 0 without an id is "unconfirmed", never "ok". */
+function easBuildResult(res: RunResult, target: string): unknown {
+  const buildIds = parseBuildIds(res.stdout);
+  const status = res.code !== 0 ? "error" : buildIds.length > 0 ? "ok" : "unconfirmed";
+  const summary = {
+    error: `eas build failed: ${res.stderr}`,
+    ok: `eas build fired (${target}): ${buildIds.join(", ")}`,
+    unconfirmed: `eas build (${target}) returned no build id. Check eas build:list before you fire it again.`,
+  }[status];
+  return toolResult(summary, { status, build_ids: buildIds, durationMs: res.durationMs });
 }
 
 /**
@@ -410,4 +421,4 @@ if (isEntrypoint) {
 }
 
 // Exported so a contract test can drive the dispatch without spawning a process.
-export { TOOLS, callTool, handleRequest, startStdioServer };
+export { TOOLS, callTool, easBuildResult, handleRequest, startStdioServer };
