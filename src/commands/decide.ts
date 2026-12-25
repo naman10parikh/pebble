@@ -15,12 +15,12 @@ export interface ShapeDecision {
 // The five "3+ → native" signal buckets (SCENARIO 14) + the agent-app hard triggers (S15).
 const NATIVE_SIGNAL_PATTERNS: ReadonlyArray<{ name: string; re: RegExp; agentHard: boolean }> = [
   { name: "BLE/NFC", re: /\b(ble|bluetooth|nfc)\b/i, agentHard: false },
-  { name: "sensors", re: /\b(sensor|accelerometer|gyroscope|camera|lidar|barometer)\b/i, agentHard: true },
-  { name: "GPU/perf", re: /\b(gpu|3d|game|graphics|high[- ]?performance|60\s?fps)\b/i, agentHard: false },
-  { name: "widgets/Siri/platform-UI", re: /\b(widget|siri|live activit|app clip|apple watch|wearos)\b/i, agentHard: false },
+  { name: "sensors", re: /\b(sensors?|accelerometers?|gyroscopes?|cameras?|lidar|barometers?)\b/i, agentHard: true },
+  { name: "GPU/perf", re: /\b(gpu|3d|games?|graphics|high[- ]?performance|60\s?fps)\b/i, agentHard: false },
+  { name: "widgets/Siri/platform-UI", re: /\b(widgets?|siri|live activit(y|ies)|app clips?|apple watch|wearos)\b/i, agentHard: false },
   { name: "large offline data", re: /\b(offline|large.*(data|storage)|durable.*(memory|storage)|local database|sqlite|mmkv)\b/i, agentHard: true },
-  { name: "proactive push", re: /\b(proactive|silent push|background push|re-?engage|notif|push)\b/i, agentHard: true },
-  { name: "background work", re: /\b(background (work|fetch|sync|task|location)|long[- ]?running)\b/i, agentHard: true },
+  { name: "proactive push", re: /\b(proactive|silent push|background push|re-?engage(ment)?|notifs?|notifications?|push)\b/i, agentHard: true },
+  { name: "background work", re: /\b(background (work|fetch|sync|tasks?|location)|long[- ]?running)\b/i, agentHard: true },
 ];
 
 const IOS_PWA_WALLS = [

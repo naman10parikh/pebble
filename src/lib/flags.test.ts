@@ -88,6 +88,8 @@ test("the PreToolUse hook allows npm lookups and still blocks unsafe eas and exp
   assert.equal(rc("eas build --platform ios"), 2);
   assert.equal(rc("npm view expo version && npx eas build --platform ios"), 2);
   assert.equal(rc("eas update --channel x --non-interactive"), 2);
+  assert.equal(rc("npx eas-cli@20.1.0 update --channel x --non-interactive"), 2);
+  assert.equal(rc("npx eas-cli@20.1.0 update --channel x --environment production --non-interactive"), 0);
 });
 
 test("wrapEas update without --environment throws (the gate fires before spawn)", () => {

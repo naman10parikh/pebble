@@ -62,7 +62,8 @@ export function runWrapped(cmd: WrappedCommand, opts: RunOptions = {}): RunResul
   });
   const durationMs = Date.now() - start;
 
-  const code = res.status ?? (res.error ? 127 : 0);
+  // No status and no error means a signal killed the child: it did not finish, so it is a failure.
+  const code = res.status ?? (res.error ? 127 : 1);
   const status: RunStatus = code === 0 ? "ok" : "error";
 
   if (opts.log !== false) {

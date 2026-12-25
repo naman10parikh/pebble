@@ -34,6 +34,7 @@ import {
   expoDoctor,
   simctlScreenshot,
   scaffoldInit,
+  depositEasJson,
   type Platform,
   type RunResult,
 } from "./index.js";
@@ -239,7 +240,17 @@ function callTool(name: string, args: Args): unknown {
       const sdk = int(args, "sdk");
       if (dir === undefined || sdk === undefined) throw new Error("pebble_init: 'dir' (string) and 'sdk' (integer) are required.");
       const res = scaffoldInit(dir, sdk, str(args, "template"));
-      return toolResult(res.code === 0 ? `scaffolded ${dir} (SDK ${sdk})` : `scaffold failed: ${res.stderr}`, {
+      // Same step as the CLI init: the default template ships no eas.json, and eas build needs one.
+      let easNote = "";
+      if (res.code === 0) {
+        try {
+          depositEasJson(dir);
+        } catch (err) {
+          // Non-fatal, as in the CLI: the scaffold itself succeeded, so say what is missing.
+          easNote = `; could not write eas.json (${err instanceof Error ? err.message : String(err)}), add one before eas build`;
+        }
+      }
+      return toolResult(res.code === 0 ? `scaffolded ${dir} (SDK ${sdk})${easNote}` : `scaffold failed: ${res.stderr}`, {
         ok: res.code === 0,
         sdk,
         durationMs: res.durationMs,

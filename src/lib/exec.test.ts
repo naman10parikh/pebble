@@ -40,6 +40,11 @@ test("runWrapped writes the build id to the run log for eas build only", async (
   }
 });
 
+test("runWrapped reports a child killed by a signal as a failure", () => {
+  const res = runWrapped({ bin: "sh", args: ["-c", "kill -TERM $$"] }, { viaNpx: false, log: false });
+  assert.notEqual(res.code, 0);
+});
+
 test("runWrapped keeps EXPO_TOKEN but drops keys the toolchain does not need", () => {
   const dropped = ["ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "E2B_API_KEY", "GITHUB_PERSONAL_ACCESS_TOKEN"];
   const names = ["EXPO_TOKEN", ...dropped];

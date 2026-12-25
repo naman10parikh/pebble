@@ -49,12 +49,12 @@ esac
 [ -z "$COMMAND" ] && exit 0
 
 # Only log real EAS build/submit/update invocations (the cost-bearing mobile actions).
-if ! printf '%s' "$COMMAND" | grep -Eq '(^|[^a-zA-Z0-9_-])eas(-cli)?[[:space:]]+(build|submit|update)([^a-zA-Z0-9_-]|$)'; then
+if ! printf '%s' "$COMMAND" | grep -Eq '(^|[^a-zA-Z0-9_-])eas(-cli)?(@[^[:space:]]+)?[[:space:]]+(build|submit|update)([^a-zA-Z0-9_-]|$)'; then
   exit 0
 fi
 
 # Derive the cmd verb: "eas <build|submit|update> --platform <x>" — verb + platform only, NEVER the token argv.
-SUB="$(printf '%s' "$COMMAND" | grep -Eo 'eas(-cli)?[[:space:]]+(build|submit|update)' | head -1 | sed -E 's/eas(-cli)?[[:space:]]+/eas /')"
+SUB="$(printf '%s' "$COMMAND" | grep -Eo 'eas(-cli)?(@[^[:space:]]+)?[[:space:]]+(build|submit|update)' | head -1 | sed -E 's/eas(-cli)?(@[^[:space:]]+)?[[:space:]]+/eas /')"
 PLATFORM="$(printf '%s' "$COMMAND" | sed -n 's/.*--platform[ =]\([a-zA-Z]*\).*/\1/p' | head -1)"
 CMD="$SUB"
 [ -n "$PLATFORM" ] && CMD="$SUB --platform $PLATFORM"
@@ -69,7 +69,13 @@ case "$DUR" in (''|*[!0-9]*) DUR=0 ;; esac
 
 # Try to capture an EAS build id if the tool response surfaced one (build --json prints {"id": "..."}).
 BUILD_ID=""
-if [ -n "$PAYLOAD" ]; then
+# A real Bash result carries that JSON as text in tool_response.stdout. Read only the top-level ids, and only
+# for `eas build` itself (build:list prints old ids). `--platform all` yields two, joined like src/lib/exec.ts.
+if [ -n "$PAYLOAD" ] && printf '%s' "$COMMAND" | grep -Eq 'eas(-cli)?(@[^[:space:]]+)?[[:space:]]+build([[:space:]]|$)'; then
+  BUILD_ID="$(jq -r '.tool_response.stdout | fromjson | [if type == "array" then .[] else . end | .id | strings] | join(",")' <<<"$PAYLOAD" 2>/dev/null || true)"
+  case "$BUILD_ID" in (*[!0-9a-fA-F,-]*) BUILD_ID="" ;; esac
+fi
+if [ -z "$BUILD_ID" ] && [ -n "$PAYLOAD" ]; then
   BUILD_ID="$(printf '%s' "$PAYLOAD" | sed -n 's/.*"id"[[:space:]]*:[[:space:]]*"\([0-9a-fA-F-]\{8,\}\)".*/\1/p' | head -1)"
 fi
 

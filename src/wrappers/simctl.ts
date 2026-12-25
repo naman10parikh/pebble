@@ -22,7 +22,8 @@ export function simctlScreenshot(platform: "ios" | "android", outPath: string): 
   const start = Date.now();
   if (platform === "android") {
     // `adb exec-out screencap -p > out.png` — Android path (TOOL-MATRIX §2).
-    const res = spawnSync("sh", ["-c", `adb exec-out screencap -p > ${JSON.stringify(outPath)}`], {
+    // The path goes in as an argument ($1), never as shell text, so the shell cannot expand or run it.
+    const res = spawnSync("sh", ["-c", 'adb exec-out screencap -p > "$1"', "sh", outPath], {
       encoding: "utf8",
     });
     const durationMs = Date.now() - start;
