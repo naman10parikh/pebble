@@ -75,4 +75,24 @@ if printf '%s' "$COMMAND" | grep -Eq '(^|[^a-zA-Z0-9_-])(eas|eas-cli|expo)([^a-z
   fi
 fi
 
+# --- RULE 3: in a chained command, each eas/expo call needs its own flags (one call's flag never covers the next) ---
+# Join continued lines and drop quoted text and redirects first, so a ";" inside a --message does not split a call.
+CALLS=$(printf '%s' "$COMMAND" | tr '\n' ';' \
+  | sed -E -e 's/\\;/ /g' -e 's/\\.//g' -e 's/"[^"]*"/_/g' -e "s/'[^']*'/_/g" -e 's/[0-9]*[<>]&[0-9-]*|&>+//g' \
+  | tr ';&|' '\n')
+while IFS= read -r CALL; do
+  printf '%s' "$CALL" | grep -Eq '^[[:space:]({!]*((then|do|else|time)[[:space:]]+)*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*((npx|bunx|pnpx|yarn|pnpm dlx|pnpm exec)[[:space:]]+(-[^[:space:]]+[[:space:]]+)*)?(eas|eas-cli|expo)(@[^[:space:]]+)?([[:space:]]|$)' || continue
+  MISSING=""
+  printf '%s' "$CALL" | grep -q -- '--non-interactive' || MISSING="--non-interactive"
+  if printf '%s' "$CALL" | grep -Eq 'eas(-cli)?(@[^[:space:]]+)?[[:space:]]+update([[:space:]]|$)'; then
+    printf '%s' "$CALL" | grep -q -- '--environment' || MISSING="--environment"
+  fi
+  if [ -n "$MISSING" ]; then
+    echo "pebble PreToolUse BLOCK: one eas/expo call in this chained command is missing $MISSING." >&2
+    echo "  Every call needs its own flags; a flag on one call does not cover the next." >&2
+    echo "  Call: $CALL" >&2
+    exit 2
+  fi
+done <<<"$CALLS"
+
 exit 0

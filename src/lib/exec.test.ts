@@ -45,6 +45,30 @@ test("runWrapped reports a child killed by a signal as a failure", () => {
   assert.notEqual(res.code, 0);
 });
 
+test("runWrapped does not log an eas build without a build id as ok", async () => {
+  const root = mkdtempSync(join(tmpdir(), "pebble-exec-"));
+  try {
+    cpSync(fileURLToPath(new URL(".", import.meta.url)), join(root, "dist", "lib"), { recursive: true });
+    writeFileSync(join(root, "package.json"), '{"type":"module"}');
+    writeFileSync(join(root, "eas"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    const copy = (await import(
+      pathToFileURL(join(root, "dist", "lib", "exec.js")).href
+    )) as typeof import("./exec.js");
+
+    const env = { PATH: `${root}:${process.env.PATH ?? ""}` };
+    copy.runWrapped({ bin: "eas", args: ["build"] }, { viaNpx: false, env });
+    copy.runWrapped({ bin: "eas", args: ["config"] }, { viaNpx: false, env });
+
+    const rows = readFileSync(join(root, "logs", "runs.jsonl"), "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line) as { status: string });
+    assert.deepEqual(rows.map((r) => r.status), ["error", "ok"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("runWrapped keeps EXPO_TOKEN but drops keys the toolchain does not need", () => {
   const dropped = ["ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "E2B_API_KEY", "GITHUB_PERSONAL_ACCESS_TOKEN"];
   const names = ["EXPO_TOKEN", ...dropped];

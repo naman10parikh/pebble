@@ -46,6 +46,8 @@ case "$TOOL_NAME" in
   Bash|bash|"") : ;;
   *) exit 0 ;;
 esac
+# Reads such as `eas build:list` start nothing, so drop them before matching; a real build in the same chain still logs.
+COMMAND="$(printf '%s' "$COMMAND" | sed -E 's,eas(-cli)?(@[^[:space:]]+)?[[:space:]]+(build|submit|update):(list|view),,g')"
 [ -z "$COMMAND" ] && exit 0
 
 # Only log real EAS build/submit/update invocations (the cost-bearing mobile actions).
@@ -62,6 +64,8 @@ CMD="$SUB"
 # Status from exit code (blocked is for the PreToolUse gate; here it's ok/error).
 STATUS="ok"
 [ -n "$EXIT_CODE" ] && [ "$EXIT_CODE" != "0" ] && STATUS="error"
+# A failed Bash call arrives as PostToolUseFailure, which carries no exit_code field.
+printf '%s' "$PAYLOAD" | grep -Eq '"hook_event_name"[[:space:]]*:[[:space:]]*"PostToolUseFailure"' && STATUS="error"
 
 # Duration: from the payload if present, else 0 (a PostToolUse hook can't time the call itself).
 DUR="${DURATION:-0}"

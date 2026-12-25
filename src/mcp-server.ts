@@ -68,9 +68,9 @@ function respondError(id: number | string | null, code: number, message: string)
   process.stdout.write(JSON.stringify(msg) + "\n");
 }
 
-/** Wrap a structured result as MCP tool-call content (text summary + structuredContent). */
-function toolResult(summary: string, structured: unknown): unknown {
-  return { content: [{ type: "text", text: summary }], structuredContent: structured };
+/** Wrap a structured result as MCP tool-call content. `failed` sets isError, the MCP mark for a tool run that failed. */
+function toolResult(summary: string, structured: unknown, failed = false): unknown {
+  return { content: [{ type: "text", text: summary }], structuredContent: structured, ...(failed ? { isError: true } : {}) };
 }
 
 // ---------------------------------------------------------------------------
@@ -223,11 +223,11 @@ function callTool(name: string, args: Args): unknown {
       if (q === undefined) throw new Error("pebble_brain_query: 'q' (string) is required.");
       const k = int(args, "k") ?? 5;
       const { ok, output } = brainQuery(q, k);
-      return toolResult(output, { ok, hits: parseHits(output) });
+      return toolResult(output, { ok, hits: parseHits(output) }, !ok);
     }
     case "pebble_version_check": {
       const r = versionCheck();
-      return toolResult(r.notes.join("\n"), { rn: r.rn, expo: r.expo, eas_cli: r.easCli, drift: r.drift, ok: r.ok });
+      return toolResult(r.notes.join("\n"), { rn: r.rn, expo: r.expo, eas_cli: r.easCli, drift: r.drift, ok: r.ok }, !r.ok);
     }
     case "pebble_review_check": {
       return toolResult(
@@ -254,7 +254,7 @@ function callTool(name: string, args: Args): unknown {
         ok: res.code === 0,
         sdk,
         durationMs: res.durationMs,
-      });
+      }, res.code !== 0);
     }
     case "pebble_doctor": {
       const res = expoDoctor(str(args, "dir"));
@@ -278,7 +278,7 @@ function callTool(name: string, args: Args): unknown {
         status: res.code === 0 ? "ok" : "error",
         warning: "First Play upload must be manual; iOS needs an ASC API key (CHAIRMAN-CHECKLIST).",
         durationMs: res.durationMs,
-      });
+      }, res.code !== 0);
     }
     case "pebble_eas_update": {
       const channel = str(args, "channel");
@@ -292,7 +292,7 @@ function callTool(name: string, args: Args): unknown {
         ok: res.code === 0,
         branch: channel,
         durationMs: res.durationMs,
-      });
+      }, res.code !== 0);
     }
     case "pebble_screenshot": {
       const platform = (str(args, "platform") as "ios" | "android" | undefined) ?? "ios";
@@ -302,7 +302,7 @@ function callTool(name: string, args: Args): unknown {
         path: res.path,
         ok: res.ok,
         durationMs: res.durationMs,
-      });
+      }, !res.ok);
     }
     default:
       throw new Error(`Unknown tool: ${name}`);
@@ -318,7 +318,7 @@ function easBuildResult(res: RunResult, target: string): unknown {
     ok: `eas build fired (${target}): ${buildIds.join(", ")}`,
     unconfirmed: `eas build (${target}) returned no build id. Check eas build:list before you fire it again.`,
   }[status];
-  return toolResult(summary, { status, build_ids: buildIds, durationMs: res.durationMs });
+  return toolResult(summary, { status, build_ids: buildIds, durationMs: res.durationMs }, status === "error");
 }
 
 /**

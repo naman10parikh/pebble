@@ -7,11 +7,16 @@ import { writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { runWrapped, type RunResult } from "../lib/exec.js";
 
+/** Expo's own templates: each has one version per SDK, and a bare name leaves the SDK to create-expo-app. */
+const EXPO_TEMPLATES: ReadonlySet<string> = new Set(["default", "blank", "blank-typescript", "tabs", "bare-minimum"]);
+
 /** Build the headless create-expo-app argv for a pinned-SDK scaffold. Pure → unit-testable. */
 export function buildScaffoldArgs(dir: string, sdk: number, template?: string): string[] {
   // `--yes` skips ALL prompts (the anti-TTY-hang reflex for create-expo-app, which has no --non-interactive).
   // Default the template to the SDK-pinned `default@sdk-<n>` so the SDK is explicit, never the transition default.
-  const tmpl = template ?? `default@sdk-${sdk}`;
+  // A bare Expo template name gets the same pin. A third-party or already versioned template is passed as given.
+  const name = template ?? "default";
+  const tmpl = EXPO_TEMPLATES.has(name) ? `${name}@sdk-${sdk}` : name;
   return ["create-expo-app@latest", dir, "--template", tmpl, "--yes"];
 }
 
