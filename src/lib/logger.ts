@@ -33,7 +33,7 @@ export interface RunRecord {
  *   - env-var names: redact the VALUE after `NAME=` (the name itself is not a secret).
  *   - bare-prefix tokens (sk-…, bb_…): the whole run of non-whitespace from the prefix is the secret.
  */
-const SECRET_ENV_NAMES = ["EXPO_TOKEN", "ANTHROPIC_API_KEY", "E2B_API_KEY"];
+const SECRET_ENV_NAMES = ["EXPO_TOKEN", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "E2B_API_KEY", "GITHUB_PERSONAL_ACCESS_TOKEN"];
 const SECRET_PREFIXES = ["sk-", "bb_"];
 
 /**
@@ -49,9 +49,10 @@ function scrub(value: string): string {
     // A bare mention with no `=value` (shouldn't happen, but be safe): drop the token only.
     out = out.replace(new RegExp(`(?<![\\w=])${name}(?![\\w=])`, "g"), "[redacted]");
   }
-  // Bare-prefix tokens (sk-…, bb_…): redact the prefix + following non-whitespace run.
+  // Bare-prefix tokens (sk-…, bb_…): redact the prefix + following non-whitespace run. The prefix must start a word
+  // (a percent-encoded sign such as %3D may stand before it), so an app named "task-list" keeps its name.
   for (const prefix of SECRET_PREFIXES) {
-    out = out.replace(new RegExp(`${escapeRe(prefix)}\\S*`, "g"), "[redacted]");
+    out = out.replace(new RegExp(`(?<=^|[^A-Za-z0-9]|%[0-9A-Fa-f]{2})${escapeRe(prefix)}\\S*`, "g"), "[redacted]");
   }
   return out;
 }

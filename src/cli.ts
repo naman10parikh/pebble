@@ -50,7 +50,10 @@ export function buildProgram(): Command {
   program
     .name("pebble")
     .description("Energy mobile employee — React Native + Expo + EAS, operated headlessly as an agent")
-    .version(readVersion(), "-v, --version", "print pebble's version");
+    .version(readVersion(), "-v, --version", "print pebble's version")
+    // Every command below inherits this. By default commander drops extra arguments, and `pebble build … ./my-app` built
+    // the current folder instead.
+    .allowExcessArguments(false);
 
   // init — scaffold a New-Arch Expo app on a PINNED SDK (the acceptance test's step 2).
   program
