@@ -3,7 +3,7 @@
 // Source: brain/TOOL-MATRIX.md §2 (agent QA / device primitives), OPINIONS S17.
 
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, renameSync, rmSync } from "node:fs";
 import { logRun } from "../lib/logger.js";
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -69,12 +69,16 @@ export function simctlScreenshot(platform: "ios" | "android", outPath: string): 
   if (platform === "android") {
     // `adb exec-out screencap -p > out.png` — Android path (TOOL-MATRIX §2).
     // The path goes in as an argument ($1), never as shell text, so the shell cannot expand or run it.
-    const res = spawnSync("sh", ["-c", 'adb exec-out screencap -p > "$1"', "sh", outPath], {
+    // The shell empties the file after `>` before adb runs, so capture beside the target and move it only when it is a picture.
+    const part = `${outPath}.part`;
+    const res = spawnSync("sh", ["-c", 'adb exec-out screencap -p > "$1"', "sh", part], {
       encoding: "utf8",
     });
     const durationMs = Date.now() - start;
     // `adb exec-out` exits 0 even when screencap fails, and its error text lands in the file. Check the file.
-    const ok = res.status === 0 && isPng(outPath);
+    const ok = res.status === 0 && isPng(part);
+    if (ok) renameSync(part, outPath);
+    else rmSync(part, { force: true });
     logRun({ cmd: `screenshot --platform android`, durationMs, status: ok ? "ok" : "error" });
     return {
       ok,
