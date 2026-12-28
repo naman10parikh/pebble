@@ -119,6 +119,18 @@ test("a failed tool run is marked isError, and a good one is not", () => {
   assert.equal(search.isError, true, "failed search");
 });
 
+test("an argument that does not fit the schema is refused, not dropped", () => {
+  // A dropped dir would build or publish the project in the server's own folder.
+  const update = { channel: "x", environment: "preview", message: "y" };
+  assert.throws(() => callTool("pebble_eas_build", { platform: "ios", profile: "preview", dir: ["/my/app"] }), /'dir' must be a string/);
+  assert.throws(() => callTool("pebble_eas_update", { ...update, dir: { path: "/my/app" } }), /'dir' must be a string/);
+  assert.throws(() => callTool("pebble_eas_build", { platform: "web", profile: "preview" }), /'platform' must be one of ios, android, all/);
+  assert.throws(() => callTool("pebble_init", { dir: "app", sdk: 56.5 }), /'sdk' must be an integer of 1 or more/);
+  assert.throws(() => callTool("pebble_decide_shape", { brief: "a recipe list", needs: "push notifications" }), /'needs' must be a list of strings/);
+  // null counts as not given.
+  assert.doesNotThrow(() => callTool("pebble_decide_shape", { brief: "a recipe list", needs: null }));
+});
+
 test("an unknown tool name throws (mapped to a structured JSON-RPC error upstream)", () => {
   assert.throws(() => callTool("pebble_nonexistent", {}), /Unknown tool/);
 });

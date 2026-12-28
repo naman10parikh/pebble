@@ -18,7 +18,6 @@
  * Source: PLAN §4, §3.7; HARNESS-OVERRIDES §7; MASTER-TODOS C1.
  */
 
-import { createInterface } from "node:readline";
 import { realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -46,7 +45,7 @@ import { parseBuildIds } from "./lib/exec.js";
 
 interface McpRequest {
   jsonrpc: "2.0";
-  id: number | string | null;
+  id?: number | string | null;
   method: string;
   params?: Record<string, unknown>;
 }
@@ -208,8 +207,38 @@ function int(args: Args, key: string): number | undefined {
   return typeof v === "number" && Number.isFinite(v) ? v : undefined;
 }
 
+interface ArgSchema {
+  readonly type: string;
+  readonly enum?: readonly string[];
+  readonly minimum?: number;
+}
+
+/** What `value` had to be under its schema, or undefined when it fits. */
+function misfit(value: unknown, { type, enum: names, minimum = 1 }: ArgSchema): string | undefined {
+  if (names !== undefined) return names.some((n) => n === value) ? undefined : `one of ${names.join(", ")}`;
+  if (type === "integer") return Number.isInteger(value) && Number(value) >= minimum ? undefined : `an integer of ${minimum} or more`;
+  if (type === "array") return Array.isArray(value) && value.every((v) => typeof v === "string") ? undefined : "a list of strings";
+  return typeof value === "string" ? undefined : "a string";
+}
+
+/**
+ * Refuse arguments that do not fit the tool's own inputSchema; null counts as not given. Without this, a `dir` of the
+ * wrong type was dropped, and the paid build, the submit or the live update ran in the server's own folder.
+ */
+function checkArgs(name: string, args: Args): void {
+  if (typeof args !== "object" || Array.isArray(args)) throw new Error(`${name}: 'arguments' must be an object.`);
+  const properties: Readonly<Record<string, ArgSchema>> = TOOLS.find((t) => t.name === name)?.inputSchema.properties ?? {};
+  for (const [key, schema] of Object.entries(properties)) {
+    const value = args[key];
+    if (value === undefined || value === null) continue;
+    const expected = misfit(value, schema);
+    if (expected !== undefined) throw new Error(`${name}: '${key}' must be ${expected}.`);
+  }
+}
+
 /** Invoke a tool by name. Throws on bad args/unknown tool — caller maps to a structured JSON-RPC error. */
 function callTool(name: string, args: Args): unknown {
+  checkArgs(name, args);
   switch (name) {
     case "pebble_decide_shape": {
       const brief = str(args, "brief");
@@ -350,8 +379,23 @@ function parseHits(output: string): Array<{ file: string; score: number; text: s
 // JSON-RPC method dispatch
 // ---------------------------------------------------------------------------
 
-function handleRequest(req: McpRequest): void {
+/** True for a JSON-RPC request or notification: an object with a method name and, if it has an id, one we can answer to. */
+function isRequest(message: unknown): message is McpRequest {
+  if (typeof message !== "object" || message === null) return false;
+  const { id, method } = message as { id?: unknown; method?: unknown };
+  return typeof method === "string" && (id === undefined || id === null || typeof id === "string" || typeof id === "number");
+}
+
+function handleRequest(req: unknown): void {
+  if (!isRequest(req)) {
+    respondError(null, -32600, "Invalid Request: send one JSON object with a method name and a string or number id.");
+    return;
+  }
   const { id, method, params } = req;
+
+  // No id (or a null one on a notifications/ method) means a notification. It gets no answer, and it never starts a tool:
+  // nobody would hear of the build.
+  if (id === undefined || (id === null && method.startsWith("notifications/"))) return;
 
   if (method === "initialize") {
     respond(id, {
@@ -359,11 +403,6 @@ function handleRequest(req: McpRequest): void {
       capabilities: { tools: {} },
       serverInfo: { name: "pebble", version: "0.1.0" },
     });
-    return;
-  }
-
-  if (method === "notifications/initialized") {
-    // Notification (no id) — nothing to return.
     return;
   }
 
@@ -402,17 +441,28 @@ function handleRequest(req: McpRequest): void {
 
 /** Wire stdin → JSON-RPC dispatch. Guarded so importing this module (tests) never opens stdin. */
 function startStdioServer(): void {
-  const rl = createInterface({ input: process.stdin, terminal: false });
-  rl.on("line", (line) => {
+  const onLine = (line: string): void => {
     const trimmed = line.trim();
     if (!trimmed) return;
     try {
-      handleRequest(JSON.parse(trimmed) as McpRequest);
+      handleRequest(JSON.parse(trimmed));
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       respondError(null, -32700, `Parse error: ${message}`);
     }
+  };
+  // Split at the newline only. node:readline also ends a line at U+2028, U+2029 and a bare \r, which a request may hold.
+  let rest = "";
+  process.stdin.setEncoding("utf8");
+  process.stdin.on("data", (chunk: string) => {
+    const [head = "", ...more] = chunk.split("\n");
+    rest += head;
+    for (const next of more) {
+      onLine(rest);
+      rest = next;
+    }
   });
+  process.stdin.on("end", () => onLine(rest));
 }
 
 // Only open stdin when this file is the actual process entrypoint (node dist/mcp-server.js).

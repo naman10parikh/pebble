@@ -12,6 +12,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { handleRequest } from "./mcp-server.js";
 
 interface RpcResponse {
@@ -136,4 +138,34 @@ test("WIRE unknown method → -32601 Method not found, server alive", () => {
 test("WIRE notifications/initialized is a no-op (a notification yields no response line)", () => {
   const res = rpc({ jsonrpc: "2.0", id: null, method: "notifications/initialized" });
   assert.equal(res, null, "a notification produces no wire response (correct JSON-RPC behavior)");
+});
+
+test("WIRE a message without an id gets no answer, a tool call too", () => {
+  const params = { name: "pebble_decide_shape", arguments: { brief: "a recipe list" } };
+  assert.equal(rpc({ jsonrpc: "2.0", method: "tools/call", params }), null);
+  assert.equal(rpc({ jsonrpc: "2.0", id: 7, method: "tools/call", params })?.id, 7, "the same call with an id is answered");
+});
+
+test("WIRE stdin: odd lines get the standard answers, and the server goes on to the last line", () => {
+  const call = (id: number, params?: unknown) => JSON.stringify({ jsonrpc: "2.0", id, method: "tools/call", params });
+  const lines = [
+    "null",
+    "12",
+    "[]",
+    call(1),
+    call(2, { name: "toString", arguments: {} }),
+    JSON.stringify({ jsonrpc: "2.0", id: 3, method: "toString" }),
+    // JSON.stringify leaves U+2028 and U+2029 as they are, so this line holds both.
+    call(4, { name: "pebble_decide_shape", arguments: { brief: "a recipe\u{2028}list with\u{2029}push" } }),
+    JSON.stringify({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: 1 } }),
+    call(5, { name: "pebble_decide_shape", arguments: "a recipe list" }),
+    JSON.stringify({ jsonrpc: "2.0", id: 6, method: "tools/list" }),
+  ];
+  const server = fileURLToPath(new URL("./mcp-server.js", import.meta.url));
+  const res = spawnSync(process.execPath, [server], { input: `${lines.join("\n")}\n`, encoding: "utf8" });
+  const answers = res.stdout.trimEnd().split("\n").map((line) => JSON.parse(line) as RpcResponse);
+  assert.deepEqual(
+    answers.map(({ id, error }) => [id, error?.code]),
+    [[null, -32600], [null, -32600], [null, -32600], [1, -32602], [2, -32602], [3, -32601], [4, undefined], [5, -32602], [6, undefined]],
+  );
 });

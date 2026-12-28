@@ -13,3 +13,17 @@ test("decideShape hears notifications, sensors, widgets and live activities", ()
   }
   assert.equal(decideShape("a reactive cloud-backed recipe list").shape, "pwa");
 });
+
+test("decideShape hears a need that a line break or a double space cuts in two", () => {
+  for (const brief of [
+    "a run tracker with background\nlocation",
+    "match scores with live  activities",
+    "a journal with durable local\nmemory",
+    "a durable-memory agent",
+    "an album with large amounts of photo and\nvideo data",
+  ]) {
+    assert.equal(decideShape(brief).shape, "native", brief);
+  }
+  // "large" in one point and "data" in another are not one need.
+  assert.equal(decideShape("a news page for large companies\n- links\n- employee data export").shape, "pwa");
+});

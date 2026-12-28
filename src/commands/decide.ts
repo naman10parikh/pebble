@@ -18,7 +18,8 @@ const NATIVE_SIGNAL_PATTERNS: ReadonlyArray<{ name: string; re: RegExp; agentHar
   { name: "sensors", re: /\b(sensors?|accelerometers?|gyroscopes?|cameras?|lidar|barometers?)\b/i, agentHard: true },
   { name: "GPU/perf", re: /\b(gpu|3d|games?|graphics|high[- ]?performance|60\s?fps)\b/i, agentHard: false },
   { name: "widgets/Siri/platform-UI", re: /\b(widgets?|siri|live activit(y|ies)|app clips?|apple watch|wearos)\b/i, agentHard: false },
-  { name: "large offline data", re: /\b(offline|large.*(data|storage)|durable.*(memory|storage)|local database|sqlite|mmkv)\b/i, agentHard: true },
+  // "large … data" is one need only when at most five words, and no sentence end or bullet, stand between.
+  { name: "large offline data", re: /\b(offline|large[\w-]*(?:,? \w[\w'-]*){0,5},?[ -](?:data|storage)|durable(?:,? \w[\w'-]*){0,5},?[ -](?:memory|storage)|local database|sqlite|mmkv)\b/i, agentHard: true },
   { name: "proactive push", re: /\b(proactive|silent push|background push|re-?engage(ment)?|notifs?|notifications?|push)\b/i, agentHard: true },
   { name: "background work", re: /\b(background (work|fetch|sync|tasks?|location)|long[- ]?running)\b/i, agentHard: true },
 ];
@@ -46,7 +47,8 @@ function hasSignal(re: RegExp, text: string): boolean {
 
 /** Run the decision rule on a free-text brief. */
 export function decideShape(brief: string): ShapeDecision {
-  const text = brief ?? "";
+  // Pasted briefs come wrapped: "background\nlocation" names the same need as "background location".
+  const text = (brief ?? "").replace(/\s+/g, " ");
   const matched = NATIVE_SIGNAL_PATTERNS.filter((p) => hasSignal(p.re, text));
   const signals = matched.map((p) => p.name);
   const isAgent = AGENT_RE.test(text);
