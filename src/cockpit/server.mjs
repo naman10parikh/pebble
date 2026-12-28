@@ -268,10 +268,13 @@ const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://127.0.0.1:${PORT}`);
     // Another site can point its own name at 127.0.0.1, or send requests here from an open browser tab. Answer neither.
-    const host = String(req.headers.host ?? "").replace(/:\d+$/, "");
-    if (host !== "127.0.0.1" && host !== "localhost") throw new ApiError(403, "open the cockpit on localhost");
-    if (url.pathname.startsWith("/api/")) {
-      if (req.headers["sec-fetch-site"] === "cross-site") throw new ApiError(403, "requests from other sites are refused");
+    const { host = "", origin, "sec-fetch-site": site = "none" } = req.headers;
+    if (!["127.0.0.1", "localhost", "[::1]"].includes(host.replace(/:\d+$/, ""))) throw new ApiError(403, "open the cockpit on localhost");
+    const isApi = url.pathname.startsWith("/api/");
+    // A page on another port of this Mac is another site too ("same-site"). It may link to the page itself, nothing more.
+    const isForeign = (origin !== undefined && origin !== `http://${host}`) || (site !== "same-origin" && site !== "none");
+    if (isForeign && (isApi || !["GET", "HEAD"].includes(req.method))) throw new ApiError(403, "requests from other sites are refused");
+    if (isApi) {
       await handleApi(url, res);
     } else {
       handleStatic(url.pathname, res);

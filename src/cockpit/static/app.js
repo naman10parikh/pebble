@@ -29,11 +29,25 @@ function viewHead(title, sub) {
   return el("div", { class: "view-head" }, el("h1", {}, title), el("p", {}, sub));
 }
 
+// The only addresses a note may link to: web, mail, or a place in this app. A javascript: link would run as code.
+const SAFE_LINK = /^(?:https?:\/\/|mailto:|[/#])/i;
+
+// marked's options for a note. It passes HTML through, so a note's own tags would run: read them as plain text instead.
+const NOTE_OPTIONS = {
+  useNewRenderer: true, // marked 13 hands link() a token only when asked
+  tokenizer: { html: () => undefined, tag: () => undefined },
+  renderer: {
+    link({ href, tokens }) {
+      return SAFE_LINK.test(href) ? false : this.parser.parseInline(tokens); // false: marked's own link
+    },
+  },
+};
+
 // Render markdown via marked if the CDN loaded; else a safe <pre> fallback (keeps the view alive offline).
 function renderMarkdown(md) {
-  if (window.marked && typeof window.marked.parse === "function") {
+  if (window.marked && typeof window.marked.Marked === "function") {
     const wrap = el("div", {});
-    wrap.innerHTML = window.marked.parse(md);
+    wrap.innerHTML = new window.marked.Marked(NOTE_OPTIONS).parse(md);
     return wrap;
   }
   return el("pre", { class: "mono", style: "white-space:pre-wrap" }, md);
