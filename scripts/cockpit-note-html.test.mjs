@@ -81,3 +81,10 @@ test("without marked, a note is the text of one element", () => {
     assert.equal(node.innerHTML, undefined);
   }
 });
+
+test("a script from the web runs only as the exact file we chose", () => {
+  const page = readFileSync(new URL("../src/cockpit/static/index.html", import.meta.url), "utf8");
+  const fromWeb = page.match(/<script[^>]*https:[^>]*>/g) ?? [];
+  assert.equal(fromWeb.length, 1);
+  for (const tag of fromWeb) assert.match(tag, /@\d+\.\d+\.\d+\/\S+ integrity="sha256-[^"]{44}" crossorigin="anonymous"/);
+});
