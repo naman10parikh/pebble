@@ -267,7 +267,11 @@ function handleStatic(path, res) {
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://127.0.0.1:${PORT}`);
+    // Another site can point its own name at 127.0.0.1, or send requests here from an open browser tab. Answer neither.
+    const host = String(req.headers.host ?? "").replace(/:\d+$/, "");
+    if (host !== "127.0.0.1" && host !== "localhost") throw new ApiError(403, "open the cockpit on localhost");
     if (url.pathname.startsWith("/api/")) {
+      if (req.headers["sec-fetch-site"] === "cross-site") throw new ApiError(403, "requests from other sites are refused");
       await handleApi(url, res);
     } else {
       handleStatic(url.pathname, res);
