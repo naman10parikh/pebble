@@ -27,6 +27,8 @@ export function runBuild(platform: Platform, profile: string, cwd?: string): num
     );
     return 1;
   }
+  // With --platform all, one build may have started before the other one failed.
+  if (res.code !== 0) console.error(`pebble build: a build may have started all the same. Check \`${BUILD_STATUS_CMD}\` before you fire it again.`);
   return emit(res, `pebble build: fired ${ids.join(", ")}, not finished yet. Poll status with \`${BUILD_STATUS_CMD}\`.`);
 }
 

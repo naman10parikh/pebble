@@ -3,7 +3,11 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aggregate, render } from "./runs-view.mjs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { aggregate, readAllRuns, render } from "./runs-view.mjs";
 
 const ROWS = [
   { ts: "t1", cmd: "doctor", durationMs: 100, status: "ok" },
@@ -43,4 +47,21 @@ test("render prints a table with a totals footer", () => {
 test("render on an empty log is a friendly message, not a crash", () => {
   const out = render([]);
   assert.match(out, /no runs logged yet/);
+});
+
+test("a log line that is JSON but no run is skipped, here and in the cockpit", async () => {
+  const root = mkdtempSync(join(tmpdir(), "pebble-runs-view-"));
+  try {
+    const log = join(root, "logs", "runs.jsonl");
+    mkdirSync(join(root, "logs"));
+    writeFileSync(log, `null\n${JSON.stringify(ROWS[0])}\n5\n[1]\n{torn\n`);
+    assert.deepEqual(readAllRuns(log), [ROWS[0]]);
+    assert.match(render(readAllRuns(log)), /totals: 1 runs/);
+    // the cockpit finds the log two levels above its own file
+    cpSync(fileURLToPath(new URL("../src/cockpit", import.meta.url)), join(root, "src", "cockpit"), { recursive: true });
+    const cockpit = await import(pathToFileURL(join(root, "src", "cockpit", "server.mjs")).href);
+    assert.deepEqual(cockpit.readRuns(), [ROWS[0]]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

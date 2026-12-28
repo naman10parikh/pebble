@@ -146,6 +146,18 @@ test("WIRE a message without an id gets no answer, a tool call too", () => {
   assert.equal(rpc({ jsonrpc: "2.0", id: 7, method: "tools/call", params })?.id, 7, "the same call with an id is answered");
 });
 
+test("WIRE ping gets an empty result", () => {
+  assert.deepEqual(rpc({ jsonrpc: "2.0", id: 8, method: "ping" })?.result, {});
+});
+
+test("WIRE stdin: an id too large for a JavaScript number comes back digit for digit", () => {
+  const ids = ["9007199254740993", "-9007199254740995", "123456789012345678901234567890", "7", "1.5"];
+  const input = ids.map((id) => `{"jsonrpc":"2.0","method":"ping","params":{"id":1},"id":${id}}\n`).join("");
+  const server = fileURLToPath(new URL("./mcp-server.js", import.meta.url));
+  const { stdout } = spawnSync(process.execPath, [server], { input, encoding: "utf8" });
+  assert.deepEqual(stdout.trimEnd().split("\n").map((line) => /"id":([^,}]+)/.exec(line)?.[1]), ids);
+});
+
 test("WIRE stdin: odd lines get the standard answers, and the server goes on to the last line", () => {
   const call = (id: number, params?: unknown) => JSON.stringify({ jsonrpc: "2.0", id, method: "tools/call", params });
   const lines = [

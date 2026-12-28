@@ -54,11 +54,16 @@ export function versionCheck(): VersionCheckResult {
     );
     return { ok: false, drift: false, rn: rn ?? undefined, expo: expo ?? undefined, easCli: easCli ?? undefined, notes };
   }
+  return { ok: true, rn, expo, easCli, ...diffBaseline(rn, expo, easCli) };
+}
 
+/** Compare the live versions with the brain baseline. A version it cannot place (React Native 1.0) is drift, never OK. */
+export function diffBaseline(rn: string, expo: string, easCli: string): Pick<VersionCheckResult, "drift" | "notes"> {
+  const notes: string[] = [];
   let drift = false;
 
   const liveRnMinor = rnMinor(rn);
-  if (liveRnMinor !== null && liveRnMinor > BRAIN_BASELINE.reactNativeFloorMinor) {
+  if (liveRnMinor === null || liveRnMinor > BRAIN_BASELINE.reactNativeFloorMinor) {
     drift = true;
     notes.push(
       `react-native drifted: brain floor 0.${BRAIN_BASELINE.reactNativeFloorMinor}.x, npm latest ${rn} ` +
@@ -69,7 +74,7 @@ export function versionCheck(): VersionCheckResult {
   }
 
   const liveExpoMajor = major(expo);
-  if (liveExpoMajor !== null && liveExpoMajor !== BRAIN_BASELINE.expoMajor) {
+  if (liveExpoMajor !== BRAIN_BASELINE.expoMajor) {
     drift = true;
     notes.push(
       `expo SDK drifted: brain SDK ${BRAIN_BASELINE.expoMajor}, npm latest ${expo}. ` +
@@ -89,7 +94,7 @@ export function versionCheck(): VersionCheckResult {
     notes.push(`eas-cli ${easCli} matches the pinned ${BRAIN_BASELINE.easCli} — OK.`);
   }
 
-  return { ok: true, drift, rn, expo, easCli, notes };
+  return { drift, notes };
 }
 
 /** CLI entry. rc 0 when online (drift is reported, not failed); rc≠0 only when npm is unreachable. */

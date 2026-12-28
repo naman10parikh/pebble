@@ -82,6 +82,12 @@ test("without marked, a note is the text of one element", () => {
   }
 });
 
+test("a picture in a note never makes the page call another address", () => {
+  const page = readFileSync(new URL("../src/cockpit/static/index.html", import.meta.url), "utf8");
+  const policy = page.indexOf(`<meta http-equiv="Content-Security-Policy" content="img-src 'self' data:">`);
+  assert.ok(policy > 0 && policy < page.indexOf("<link"), "the rule stands before anything the page loads");
+});
+
 test("a script from the web runs only as the exact file we chose", () => {
   const page = readFileSync(new URL("../src/cockpit/static/index.html", import.meta.url), "utf8");
   const fromWeb = page.match(/<script[^>]*https:[^>]*>/g) ?? [];
