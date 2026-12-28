@@ -35,7 +35,10 @@ test("runBuild exits 0 with the ids, 1 without an id, and passes on an EAS failu
       assert.doesNotMatch(unconfirmed.stdout, /pebble build: fired/);
     }
 
-    assert.equal(build("boom", 3).status, 3);
+    const failed = build("boom", 3);
+    assert.equal(failed.status, 3);
+    // with --platform all, one build may have started before the other one failed
+    assert.match(failed.stderr, /build:list.* before you fire it again/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -51,7 +51,10 @@ test("CHAOS(a): a SIGKILL'd process mid-append never leaves a torn line in the j
     `setInterval(() => { appendFileSync(f, JSON.stringify({ts:new Date().toISOString(),cmd:"chaos-probe",durationMs:i++,status:"ok"}) + "\\n"); }, 2);`;
 
   const child = spawn(process.execPath, ["--input-type=module", "-e", childSrc], { stdio: "ignore" });
-  await new Promise((r) => setTimeout(r, 250)); // let it commit ~100 lines
+  // Kill it while it writes, not while it starts: on a busy Mac the start alone can take longer than a fixed wait.
+  for (let i = 0; i < 400 && (!existsSync(logFile) || readFileSync(logFile, "utf8").split("\n").length < 50); i++) {
+    await new Promise((r) => setTimeout(r, 25));
+  }
   child.kill("SIGKILL");
   await new Promise((r) => setTimeout(r, 100)); // let the FS settle
 

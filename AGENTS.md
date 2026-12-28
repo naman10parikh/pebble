@@ -66,7 +66,7 @@ straight from GitHub as `pebble`, and `.mcp.dev.json` starts the local build. `t
 pebble_decide_shape   { brief, needs? }                 → { shape, rationale, ios_pwa_walls? }
 pebble_init           { dir, sdk, template? }           → { ok, sdk, durationMs }   # writes no eas.json; the CLI does
 pebble_doctor         { dir? }                           → { passed, durationMs }    # issues are in the text
-pebble_eas_build      { platform, profile, dir? }       → { status, build_ids[], durationMs }  # "unconfirmed" = no id: run `eas build:list --json --non-interactive` first
+pebble_eas_build      { platform, profile, dir? }       → { status, build_ids[], durationMs }  # "unconfirmed" or "error": run `eas build:list --json --non-interactive` before you fire again
 pebble_eas_submit     { platform }                      → { status, warning? }   # manual-first-Play-upload
 pebble_eas_update     { channel, environment, message } → { ok, branch, durationMs }  # does not detect native changes
 pebble_screenshot     { platform?, path? }              → { path }

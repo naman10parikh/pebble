@@ -32,7 +32,9 @@ test("resolveRoute is case/whitespace-insensitive", () => {
 });
 
 test("an unknown verb throws (the caller maps it to its own error surface)", () => {
-  assert.throws(() => resolveRoute({ verb: "teleport" }), /no handler for verb/);
+  for (const verb of ["teleport", "constructor", "toString", "__proto__", ""]) {
+    assert.throws(() => resolveRoute({ verb }), /no handler for verb/, verb);
+  }
 });
 
 test("MULTI-STEP FLOW: decide → brain → version each lands on the correct handler + JTBD", () => {

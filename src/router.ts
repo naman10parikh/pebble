@@ -78,7 +78,7 @@ const VERB_ALIASES: Readonly<Record<string, Route>> = {
  */
 export function resolveRoute(req: PebbleRequest): Route {
   const key = (req.verb ?? "").trim().toLowerCase();
-  const route = VERB_ALIASES[key];
+  const route = Object.hasOwn(VERB_ALIASES, key) ? VERB_ALIASES[key] : undefined; // "constructor" is no verb
   if (!route) {
     throw new Error(
       `pebble router: no handler for verb "${req.verb}". ` +

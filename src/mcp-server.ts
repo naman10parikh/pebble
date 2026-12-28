@@ -338,12 +338,12 @@ function callTool(name: string, args: Args): unknown {
   }
 }
 
-/** Report a fired build with its ids. Exit 0 without an id is "unconfirmed", never "ok". */
+/** Report a fired build with its ids. Exit 0 without an id is "unconfirmed", never "ok". A failed call may still have started one. */
 function easBuildResult(res: RunResult, target: string): unknown {
   const buildIds = parseBuildIds(res.stdout);
   const status = res.code !== 0 ? "error" : buildIds.length > 0 ? "ok" : "unconfirmed";
   const summary = {
-    error: `eas build failed: ${res.stderr}`,
+    error: `eas build failed${buildIds.length > 0 ? ` after it started ${buildIds.join(", ")}` : ""}: ${res.stderr}\nA build may have started all the same. Check eas build:list before you fire it again.`,
     ok: `eas build fired (${target}): ${buildIds.join(", ")}`,
     unconfirmed: `eas build (${target}) returned no build id. Check eas build:list before you fire it again.`,
   }[status];
@@ -386,12 +386,13 @@ function isRequest(message: unknown): message is McpRequest {
   return typeof method === "string" && (id === undefined || id === null || typeof id === "string" || typeof id === "number");
 }
 
-function handleRequest(req: unknown): void {
+function handleRequest(req: unknown, exactId?: unknown): void {
   if (!isRequest(req)) {
     respondError(null, -32600, "Invalid Request: send one JSON object with a method name and a string or number id.");
     return;
   }
-  const { id, method, params } = req;
+  const { method, params } = req;
+  const id = (exactId ?? req.id) as McpRequest["id"];
 
   // No id (or a null one on a notifications/ method) means a notification. It gets no answer, and it never starts a tool:
   // nobody would hear of the build.
@@ -403,6 +404,11 @@ function handleRequest(req: unknown): void {
       capabilities: { tools: {} },
       serverInfo: { name: "pebble", version: "0.1.0" },
     });
+    return;
+  }
+
+  if (method === "ping") {
+    respond(id, {});
     return;
   }
 
@@ -439,13 +445,31 @@ function handleRequest(req: unknown): void {
 // Main — line-delimited JSON-RPC over stdin (only when run as the entrypoint)
 // ---------------------------------------------------------------------------
 
+// Node 22 has both, the TypeScript library does not know them yet.
+const { parse, rawJSON } = JSON as unknown as {
+  parse(text: string, reviver: (this: unknown, key: string, value: unknown, context: { source?: string }) => unknown): unknown;
+  rawJSON(text: string): unknown;
+};
+
+/** Parse a line. A whole-number id too large for a JavaScript number is also kept as it was written, or the answer would carry another id. */
+function parseMessage(line: string): { message: unknown; exactId?: unknown } {
+  const largeIds = new Map<unknown, string>();
+  const message = parse(line, function (key, value, { source }) {
+    if (key === "id" && source !== undefined && Number.isInteger(value) && !Number.isSafeInteger(value)) largeIds.set(this, source);
+    return value;
+  });
+  const source = largeIds.get(message);
+  return source === undefined ? { message } : { message, exactId: rawJSON(source) };
+}
+
 /** Wire stdin → JSON-RPC dispatch. Guarded so importing this module (tests) never opens stdin. */
 function startStdioServer(): void {
   const onLine = (line: string): void => {
     const trimmed = line.trim();
     if (!trimmed) return;
     try {
-      handleRequest(JSON.parse(trimmed));
+      const { message, exactId } = parseMessage(trimmed);
+      handleRequest(message, exactId);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       respondError(null, -32700, `Parse error: ${message}`);

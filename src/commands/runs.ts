@@ -24,7 +24,8 @@ export function readRuns(last = 20): RunLine[] {
   const out: RunLine[] = [];
   for (const l of tail) {
     try {
-      out.push(JSON.parse(l) as RunLine);
+      const row: unknown = JSON.parse(l);
+      if (typeof row === "object" && row !== null && !Array.isArray(row)) out.push(row); // null or 5 is JSON, but no run
     } catch {
       // Intentionally skip: a corrupt line must not break the whole view.
     }

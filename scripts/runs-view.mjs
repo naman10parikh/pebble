@@ -22,7 +22,8 @@ export function readAllRuns(path = RUNS_LOG) {
   for (const line of readFileSync(path, "utf8").split("\n")) {
     if (line.trim() === "") continue;
     try {
-      out.push(JSON.parse(line));
+      const row = JSON.parse(line);
+      if (typeof row === "object" && row !== null && !Array.isArray(row)) out.push(row); // null or 5 is JSON, but no run
     } catch {
       // Intentionally skip a corrupt line — one bad line must not break the whole view.
     }

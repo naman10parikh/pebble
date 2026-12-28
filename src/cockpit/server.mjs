@@ -103,7 +103,8 @@ function readRuns() {
   for (const line of readFileSync(RUNS_LOG, "utf8").split("\n")) {
     if (line.trim() === "") continue;
     try {
-      out.push(JSON.parse(line));
+      const row = JSON.parse(line);
+      if (typeof row === "object" && row !== null && !Array.isArray(row)) out.push(row); // null or 5 is JSON, but no run
     } catch {
       // one corrupt line must not break the view
     }
