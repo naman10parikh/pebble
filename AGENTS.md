@@ -63,8 +63,8 @@ Same core as the CLI (one core, two surfaces). Its bin is `pebble-mcp`; the root
 straight from GitHub as `pebble`, and `.mcp.dev.json` starts the local build. `tools/list` returns:
 
 ```
-pebble_decide_shape   { brief, needs? }                 → { shape, rationale, ios_pwa_walls? }
-pebble_init           { dir, sdk, template? }           → { ok, sdk, durationMs }   # writes no eas.json; the CLI does
+pebble_decide_shape   { brief, needs? }                 → { shape, rationale, iosPwaWalls? }
+pebble_init           { dir, sdk, template? }           → { ok, sdk, durationMs }   # adds eas.json if missing, as the CLI does
 pebble_doctor         { dir? }                           → { passed, durationMs }    # issues are in the text
 pebble_eas_build      { platform, profile, dir? }       → { status, build_ids[], durationMs }  # "unconfirmed" or "error": run `eas build:list --json --non-interactive` before you fire again
 pebble_eas_submit     { platform }                      → { status, warning? }   # manual-first-Play-upload
