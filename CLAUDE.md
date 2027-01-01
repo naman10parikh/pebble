@@ -19,8 +19,8 @@ npm view eas-cli version
 ```
 
 npm `latest` can even be *ahead* of the release blog (RN 0.86 hit npm 2 days before its post). npm is the
-source of truth for availability. This is wired as `pebble version-check` and the nightly RSI loop diffs it
-against `brain/TOOL-MATRIX.md` §1. (`brain/KNOWN-PITFALLS.md` §0, §9.)
+source of truth for availability. `pebble version-check` and the nightly RSI loop diff it against
+fixed numbers in their own code: change both when you change `brain/TOOL-MATRIX.md` §1. (`brain/KNOWN-PITFALLS.md` §0, §9.)
 
 ## The era-delta (2025→2026 invalidations — trust THIS, not recall)
 
