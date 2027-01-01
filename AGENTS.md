@@ -47,15 +47,15 @@ non-zero on failure; pebble never writes a secret to stdout/logs.
 | --- | --- |
 | `pebble init [dir] --sdk <n> [--template default@sdk-<n>]` | Scaffold a New-Arch Expo app into `dir` (SDK pinned explicitly) and add `eas.json` if missing. It does not boot a simulator. |
 | `pebble doctor` | `expo-doctor` + Rule-0 version check + the 60-second triage — the cheapest gate that exists. |
-| `pebble decide "<brief>"` | The shape call (RN/PWA/bare/Flutter) via the **"3+ → native"** rule; prints the rationale. |
+| `pebble decide "<brief>"` | The shape call (RN/PWA/bare/Flutter) with its rationale. One native signal is enough for `native`; three or more make it firm. |
 | `pebble build --platform <ios\|android\|all> --profile <p>` | Headless `eas build` (`--non-interactive --no-wait --json` injected); returns a build id. |
 | `pebble submit --platform <ios\|android> --latest` | Headless `eas submit` (ASC API key / Play service-account). It does not warn that the first Play upload must be done by hand; only the MCP tool does. |
 | `pebble update --channel <c> --environment <e> -m "<msg>"` | OTA via `eas update` (**`--environment` ENFORCED**). It does NOT detect native changes: check the diff yourself first. |
 | `pebble screenshot [--platform ios\|android] [out.png]` | The verify-as-USER primitive: `simctl`/`adb` screenshot → a path you READ. |
 | `pebble review-check` | Prints a fixed store-review checklist (2.5.2, 4.3, consent, age rating, UGC). It does not read the app and always exits 0. |
-| `pebble brain "<query>"` | BM25 over `brain/*.md` — taste/pitfalls/scenarios before you guess. |
+| `pebble brain "<query>"` | Keyword search over `brain/*.md` — taste/pitfalls/scenarios before you guess. |
 | `pebble runs [--last <n>]` | Observability: prints the last lines of `logs/runs.jsonl` (model · duration · build id · status). It shows no cost and no totals. |
-| `pebble version-check` | Rule 0 only: `npm view` RN/expo/eas-cli → diff `brain/TOOL-MATRIX.md`. |
+| `pebble version-check` | Rule 0 only: `npm view` RN/expo/eas-cli → diff the fixed numbers in `src/commands/version-check.ts`. |
 
 ### MCP server (JSON-RPC over stdio)
 
@@ -67,8 +67,8 @@ pebble_decide_shape   { brief, needs? }                 → { shape, rationale, 
 pebble_init           { dir, sdk, template? }           → { ok, sdk, durationMs }   # adds eas.json if missing, as the CLI does
 pebble_doctor         { dir? }                           → { passed, durationMs }    # issues are in the text
 pebble_eas_build      { platform, profile, dir? }       → { status, build_ids[], durationMs }  # "unconfirmed" or "error": run `eas build:list --json --non-interactive` before you fire again
-pebble_eas_submit     { platform }                      → { status, warning? }   # manual-first-Play-upload
-pebble_eas_update     { channel, environment, message } → { ok, branch, durationMs }  # does not detect native changes
+pebble_eas_submit     { platform, dir? }                → { status, warning? }   # manual-first-Play-upload
+pebble_eas_update     { channel, environment, message, dir? } → { ok, branch, durationMs }  # does not detect native changes
 pebble_screenshot     { platform?, path? }              → { path }
 pebble_review_check   { dir? }                           → { risks[], blocking }  # a fixed checklist; it reads no app and blocking is always false
 pebble_brain_query    { q, k? }                          → { ok, hits:[{file,score,text}] }
@@ -101,7 +101,7 @@ npm ci && npm run build
 npm test && node eval/run.mjs
 ```
 
-- **Rebuild after every edit, before the tests and the evals.** `eval/run.mjs` imports `dist/index.js`, and one test in
+- **Rebuild after every edit, before the tests and the evals.** `eval/run.mjs` imports `dist/index.js`, and more than one test in
   `npm test` runs `dist/cli.js`. Without a build they fail. With an old build they check the old code. `npm test` does not run the evals.
 - **Fixing a bug:** first add a test that fails, next to the code in `src/`, named `<name>.test.ts`. `npm test` finds it.
 - **Done means** the commands above pass, and you ran the thing you changed and read its output, for example
@@ -112,15 +112,15 @@ npm test && node eval/run.mjs
   `eval/golden/`.
 - **To test with a model,** set `ANTHROPIC_API_KEY` and `PEBBLE_L3_MODEL`, then run `node eval/run.mjs --l3`. It costs tokens.
   It loads `identity/SOUL.md`, not `AGENTS.md` or `CLAUDE.md`. It also exits 0 when it skips or every call fails, so look for
-  the line that ends `judged tasks passed` and check the skipped count.
-- **The Bash hook reads the whole command.** It blocks `eas-cli`, or `eas` or `expo` followed by a space, unless `--non-interactive` is also
-  there. That includes a grep or a commit message. For commit text, use `git commit -F <file>`.
+  the line with `judged tasks passed` and check its skipped count.
+- **The Bash hook reads the whole command.** It blocks `eas-cli`, or `eas` or `expo` followed by a space, unless each call has
+  its own `--non-interactive`. That includes a grep or a commit message. For commit text, use `git commit -F <file>`.
 - `node tests/cockpit.spec.ts` is a separate browser test. It needs Playwright installed outside this repo. Set
   `PLAYWRIGHT_PKG` to its `index.mjs` if it is not in the default global path.
 
 ## The acceptance test (the operational "done" bar)
 
-`.github/workflows/acceptance.yml` (red-blocking, `macos-latest`): `pebble version-check` → `pebble init
+`.github/workflows/acceptance.yml` (`macos-latest`, red-blocking up to `pebble doctor`): `pebble version-check` → `pebble init
 ./_acceptance --sdk 58 --template default@sdk-58` → `pebble doctor` → `eas config --platform ios
 --profile preview --non-interactive` → `pebble screenshot --platform ios ./_acceptance/boot.png` → `test -s boot.png`. Degrades to
 structural-only (scaffold + doctor + L1 shape gate still red-block) when `EXPO_TOKEN` is unprovisioned.
@@ -149,4 +149,4 @@ structural-only (scaffold + doctor + L1 shape gate still red-block) when `EXPO_T
 - `.claude/settings.json` wires the hooks: the headless-flag gate and the EAS run logger in `hooks/`, and two guards in
   `.claude/hooks/` that refuse dangerous commands and secret files. Test the guards with
   `node --test .claude/hooks/check-guards.mjs`.
-- Smaller models: remove the claudeMdExcludes line in .claude/settings.json to load .claude/rules/steps/.
+- Smaller models: read the files in `.claude/rules/steps/` before you start. Do not edit `.claude/settings.json` for this: it also wires the guards.
